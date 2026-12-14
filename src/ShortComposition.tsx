@@ -10,31 +10,32 @@ export const ShortComposition: React.FC = () => {
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
 
-  const fGum = frameAtWord('gum', 1, 75);
-  const fTouched = frameAtWord('touched', 1, 145);
-  const fCrack = frameAtWord('cracked', 1, 175);
-  const fPinhole = frameAtWord('pinhole', 1, 270);
-  const fThree = frameAtWord('three', 1, 410);
-  const fOutside = frameAtWord('Outside', 1, 510);
-  const fPressurized = frameAtWord('pressurized', 1, 610);
-  const fOuter = frameAtWord('outer', 1, 840);
-  const fBackup = frameAtWord('backup', 1, 960);
-  const fDrains = frameAtWord('drains', 1, 1060);
-  const fFrost = frameAtWord('frost', 1, 1170);
-  const fTouch = frameAtWord('touch', 1, 1280);
-  const fSubscribe = frameAtWord('Subscribe', 1, 1420);
+  const fGum = frameAtWord('gum', 1, Math.round(TOTAL_FRAMES * 0.05));
+  const fTouched = frameAtWord('touched', 1, Math.round(TOTAL_FRAMES * 0.10));
+  const fCrack = frameAtWord('cracked', 1, Math.round(TOTAL_FRAMES * 0.13));
+  const fPinhole = frameAtWord('pinhole', 1, Math.round(TOTAL_FRAMES * 0.20));
+  const fThree = frameAtWord('three', 1, Math.round(TOTAL_FRAMES * 0.30));
+  const fOutside = frameAtWord('Outside', 1, Math.round(TOTAL_FRAMES * 0.38));
+  const fPressurized = frameAtWord('pressurized', 1, Math.round(TOTAL_FRAMES * 0.46));
+  const fForce = frameAtWord('force', 1, Math.round(TOTAL_FRAMES * 0.53));
+  const fOuter = frameAtWord('outer', 1, Math.round(TOTAL_FRAMES * 0.60));
+  const fBackup = frameAtWord('backup', 1, Math.round(TOTAL_FRAMES * 0.68));
+  const fDrains = frameAtWord('drains', 1, Math.round(TOTAL_FRAMES * 0.75));
+  const fFrost = frameAtWord('frost', 1, Math.round(TOTAL_FRAMES * 0.82));
+  const fTouch = frameAtWord('touch', 1, Math.round(TOTAL_FRAMES * 0.89));
+  const fSubscribe = frameAtWord('Subscribe', 1, Math.round(TOTAL_FRAMES * 0.94));
 
   let mode: ThreeMode | 'moistureFrost' = 'cabin';
-  if (frame < fPinhole - 10) mode = 'cabin';
-  else if (frame < fThree - 12) mode = 'holeMacro';
-  else if (frame < fOutside - 10) mode = 'threePanes';
-  else if (frame < fPressurized - 10) mode = 'freezingSky';
-  else if (frame < fOuter - 10) mode = 'pressureRoom';
-  else if (frame < fDrains - 10) mode = 'shieldCutaway';
-  else if (frame < fTouch - 10) mode = 'moistureFrost';
+  if (frame < fPinhole - 8) mode = 'cabin';
+  else if (frame < fThree - 8) mode = 'holeMacro';
+  else if (frame < fOutside - 8) mode = 'threePanes';
+  else if (frame < fPressurized - 8) mode = 'freezingSky';
+  else if (frame < fOuter - 8) mode = 'pressureRoom';
+  else if (frame < fDrains - 8) mode = 'shieldCutaway';
+  else if (frame < fTouch - 8) mode = 'moistureFrost';
   else mode = 'cabinWarning';
 
-  const armProgress = interpolate(frame, [fGum - 12, fTouched], [0, 1], {
+  const armProgress = interpolate(frame, [fGum - 10, fTouched], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
@@ -45,7 +46,7 @@ export const ShortComposition: React.FC = () => {
   let pose: PoseName = 'curious';
   if (mode === 'cabin') {
     if (isCracked) pose = 'shockRecoil';
-    else if (frame >= fGum - 15) pose = 'reachGum';
+    else if (frame >= fGum - 12) pose = 'reachGum';
   } else if (mode === 'holeMacro') {
     pose = 'inspectGlass';
   } else if (mode === 'threePanes' || mode === 'shieldCutaway') {
@@ -57,43 +58,57 @@ export const ShortComposition: React.FC = () => {
   } else if (mode === 'moistureFrost') {
     pose = frostMode ? 'shiverCold' : 'inspectGlass';
   } else if (mode === 'cabinWarning') {
-    pose = frame >= fSubscribe - 10 ? 'waveViewer' : 'pointDiagram';
+    pose = frame >= fSubscribe - 8 ? 'waveViewer' : 'pointDiagram';
   }
 
   const isCabinSeated = mode === 'cabin' || mode === 'holeMacro' || mode === 'cabinWarning';
-  const isViewerFacing = mode === 'cabinWarning' && frame >= fSubscribe - 10;
+  const isViewerFacing = mode === 'cabinWarning' && frame >= fSubscribe - 8;
 
   let camScale = 1;
   let camX = 0;
   let camY = 0;
 
   if (mode === 'cabin') {
-    if (frame < fGum - 15) {
+    if (frame < fGum - 12) {
       camScale = 1.0 + Math.sin(frame * 0.03) * 0.015;
     } else if (frame < fTouched) {
-      camScale = interpolate(frame, [fGum - 15, fTouched], [1.02, 1.82], { extrapolateRight: 'clamp' });
-      camX = interpolate(frame, [fGum - 15, fTouched], [0, -175], { extrapolateRight: 'clamp' });
-      camY = interpolate(frame, [fGum - 15, fTouched], [0, 80], { extrapolateRight: 'clamp' });
+      camScale = interpolate(frame, [fGum - 12, fTouched], [1.02, 1.78], { extrapolateRight: 'clamp' });
+      camX = interpolate(frame, [fGum - 12, fTouched], [0, -165], { extrapolateRight: 'clamp' });
+      camY = interpolate(frame, [fGum - 12, fTouched], [0, 75], { extrapolateRight: 'clamp' });
     } else {
-      camScale = interpolate(frame, [fTouched, fTouched + 4], [1.82, 1.0], {
+      camScale = interpolate(frame, [fTouched, fTouched + 4], [1.78, 1.0], {
         extrapolateLeft: 'clamp',
         extrapolateRight: 'clamp',
       });
-      camX = interpolate(frame, [fTouched, fTouched + 4], [-175, 0], {
+      camX = interpolate(frame, [fTouched, fTouched + 4], [-165, 0], {
         extrapolateLeft: 'clamp',
         extrapolateRight: 'clamp',
       });
-      camY = interpolate(frame, [fTouched, fTouched + 4], [80, 0], {
+      camY = interpolate(frame, [fTouched, fTouched + 4], [75, 0], {
         extrapolateLeft: 'clamp',
         extrapolateRight: 'clamp',
       });
     }
   } else if (mode === 'holeMacro') {
-    camScale = interpolate(frame, [fPinhole - 10, fThree - 12], [1.35, 1.85], {
+    camScale = interpolate(frame, [fPinhole - 8, fThree - 8], [1.32, 1.78], {
       extrapolateRight: 'clamp',
     });
-    camX = -185;
-    camY = 90;
+    camX = -175;
+    camY = 85;
+  } else if (mode === 'pressureRoom' && frame >= fForce) {
+    // Sub-beat camera punch-in when "massive outward force" is spoken
+    camScale = interpolate(frame, [fForce, fForce + 10], [1.0, 1.18], {
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    });
+    camX = -65;
+  } else if (mode === 'shieldCutaway' && frame >= fBackup) {
+    // Sub-beat camera punch-in when "backup shield" is spoken
+    camScale = interpolate(frame, [fBackup, fBackup + 10], [1.0, 1.18], {
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    });
+    camX = -65;
   }
 
   const backdropScene: SceneId =
@@ -135,11 +150,12 @@ export const ShortComposition: React.FC = () => {
             gumOnHole={gumOnHole}
             isCracked={isCracked}
             crackStartFrame={fCrack}
-            startFrame={mode === 'shieldCutaway' ? fOuter - 10 : fThree - 12}
-            endFrame={mode === 'shieldCutaway' ? fDrains - 10 : fOutside - 10}
+            startFrame={mode === 'shieldCutaway' ? fOuter - 8 : fThree - 8}
+            endFrame={mode === 'shieldCutaway' ? fDrains - 8 : fOutside - 8}
             paneFocus={
               mode === 'shieldCutaway' ? (frame >= fBackup ? 'backup' : 'outer') : 'all'
             }
+            pressureStage={frame >= fForce ? 'force' : 'gauge'}
           />
         )}
 
@@ -150,9 +166,9 @@ export const ShortComposition: React.FC = () => {
             actionStartFrame={mode === 'cabin' ? fCrack : fSubscribe}
             seated={isCabinSeated}
             facing={isViewerFacing ? 'front' : 'right'}
-            x={isCabinSeated ? 335 : 105}
+            x={isCabinSeated ? 335 : 95}
             y={isCabinSeated ? 665 : 655}
-            scale={isCabinSeated ? 1.0 : 0.98}
+            scale={isCabinSeated ? 1.0 : 0.96}
           />
         </svg>
       </div>

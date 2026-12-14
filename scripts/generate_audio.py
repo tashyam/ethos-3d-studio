@@ -11,7 +11,7 @@ FPS = 30
 async def try_edge_tts(text: str, mp3_path: str):
     for voice in ["en-US-ChristopherNeural", "en-US-GuyNeural", "en-GB-RyanNeural"]:
         try:
-            communicate = edge_tts.Communicate(text, voice, rate="+8%", boundary="WordBoundary")
+            communicate = edge_tts.Communicate(text, voice, rate="+6%", boundary="WordBoundary")
             word_events = []
             with open(mp3_path, "wb") as audio_file:
                 async for chunk in communicate.stream():
@@ -32,11 +32,11 @@ async def try_edge_tts(text: str, mp3_path: str):
     return None
 
 def fallback_gtts(text: str, mp3_path: str):
-    print("Using free gTTS fallback at 1.18x speed...")
+    print("Using free gTTS fallback at 1.15x speed...")
     raw_path = mp3_path + ".raw.mp3"
     tts = gTTS(text=text, lang="en", slow=False)
     tts.save(raw_path)
-    subprocess.run(["ffmpeg", "-y", "-i", raw_path, "-filter:a", "atempo=1.18", mp3_path], check=True)
+    subprocess.run(["ffmpeg", "-y", "-i", raw_path, "-filter:a", "atempo=1.15", mp3_path], check=True)
     os.remove(raw_path)
     return []
 
@@ -46,22 +46,24 @@ async def main():
 
     os.makedirs("public/audio", exist_ok=True)
     mp3_path = "public/audio/voice.mp3"
-    if os.path.exists(mp3_path): os.remove(mp3_path)
-    full_text = " ".join(r["line"].strip() for r in rows)
+    if os.path.exists(mp3_path):
+        os.remove(mp3_path)
+
+    full_text = " ".join(r["line"].strip() for r in rows if r.get("line", "").strip())
 
     words = await try_edge_tts(full_text, mp3_path)
     if words is None:
         words = fallback_gtts(full_text, mp3_path)
 
     duration = float(MP3(mp3_path).info.length)
-    total_frames = max(int(duration * FPS) + 12, 240)
+    total_frames = max(int(duration * FPS) + 18, 300)
 
     if not words:
         raw_words = full_text.split()
         total_chars = sum(len(w) + 2 for w in raw_words) or 1
         cur_frame = 0
         for w in raw_words:
-            span = max(2, round(((len(w) + 2) / total_chars) * (duration * FPS)))
+            span = max(3, round(((len(w) + 2) / total_chars) * (duration * FPS)))
             words.append({
                 "word": w,
                 "startFrame": cur_frame,
@@ -78,7 +80,8 @@ async def main():
         "  const clean = targetWord.toLowerCase().replace(/[^a-z0-9]/g, '');\n"
         "  let count = 0;\n"
         "  for (const entry of WORD_TIMINGS) {\n"
-        "    if (entry.word.toLowerCase().replace(/[^a-z0-9]/g, '') === clean) {\n"
+        "    const w = entry.word.toLowerCase().replace(/[^a-z0-9]/g, '');\n"
+        "    if (w === clean || (clean.length >= 5 && w.startsWith(clean))) {\n"
         "      count++;\n"
         "      if (count === occurrence) return entry.startFrame;\n"
         "    }\n"
