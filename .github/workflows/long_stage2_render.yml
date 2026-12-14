@@ -19,6 +19,7 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
           npm install
           pip install edge-tts requests
           python scripts/generate_audio.py

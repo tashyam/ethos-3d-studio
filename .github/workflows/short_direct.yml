@@ -20,8 +20,9 @@ jobs:
 
       - name: Install Dependencies
         run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
           npm install
-          pip install -U edge-tts gTTS pillow numpy requests
+          pip install -U edge-tts gTTS mutagen pillow numpy requests
 
       - name: Generate Voice & Word-Sync Table
         run: python scripts/generate_audio.py

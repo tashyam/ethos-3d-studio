@@ -1,18 +1,11 @@
 import asyncio
 import json
 import os
-import subprocess
 import edge_tts
 from gtts import gTTS
+from mutagen.mp3 import MP3
 
 FPS = 30
-
-def get_mp3_duration(path: str) -> float:
-    out = subprocess.check_output([
-        "ffprobe", "-v", "error", "-show_entries", "format=duration",
-        "-of", "default=noprint_wrappers=1:nokey=1", path
-    ]).decode().strip()
-    return float(out)
 
 async def try_edge_tts(text: str, mp3_path: str):
     for voice in ["en-US-ChristopherNeural", "en-US-GuyNeural", "en-GB-RyanNeural"]:
@@ -55,10 +48,9 @@ async def main():
     if words is None:
         words = fallback_gtts(full_text, mp3_path)
 
-    duration = get_mp3_duration(mp3_path)
+    duration = float(MP3(mp3_path).info.length)
     total_frames = max(int(duration * FPS) + 15, 300)
 
-    # If exact WordBoundary events weren't returned, distribute frames evenly by word length
     if not words:
         raw_words = full_text.split()
         total_chars = sum(len(w) + 2 for w in raw_words) or 1
