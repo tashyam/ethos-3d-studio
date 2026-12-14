@@ -1,5 +1,6 @@
 import React from 'react';
-import { useCurrentFrame, useThree } from 'remotion';
+import { useCurrentFrame } from 'remotion';
+import { useThree } from '@react-three/fiber';
 import { FlatCharacter } from './FlatCharacter';
 import scriptRows from '../data/script.json';
 import { frameAtWord } from '../data/tiempos';
