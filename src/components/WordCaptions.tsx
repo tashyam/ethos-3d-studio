@@ -11,21 +11,30 @@ export const WordCaptions: React.FC = () => {
     <div
       style={{
         position: 'absolute',
-        bottom: '9%',
+        bottom: '8.5%',
         width: '100%',
-        textAlign: 'center',
+        display: 'flex',
+        justifyContent: 'center',
         pointerEvents: 'none',
-        fontFamily: 'Impact, Arial Black, sans-serif',
-        fontWeight: 900,
-        fontSize: 64,
-        letterSpacing: 1.5,
-        color: '#ffffff',
-        WebkitTextStroke: '3px #0f172a',
-        textShadow: '0 6px 14px rgba(0,0,0,0.9)',
-        textTransform: 'uppercase',
       }}
     >
-      {active.word}
+      <div
+        style={{
+          backgroundColor: 'rgba(15, 23, 42, 0.88)',
+          border: '3px solid #38bdf8',
+          borderRadius: 20,
+          padding: '10px 28px',
+          fontFamily: 'Impact, Arial Black, sans-serif',
+          fontWeight: 900,
+          fontSize: 58,
+          letterSpacing: 1.5,
+          color: '#facc15',
+          textShadow: '0 3px 6px rgba(0,0,0,0.9)',
+          textTransform: 'uppercase',
+        }}
+      >
+        {active.word}
+      </div>
     </div>
   );
 };

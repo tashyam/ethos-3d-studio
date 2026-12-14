@@ -30,7 +30,7 @@ jobs:
       - name: Render Check Stills & Run Quality Gate
         run: |
           mkdir -p out
-          for sec in $(seq 0 3 15); do
+          for sec in $(seq 0 5 45); do
             frame=$((sec * 30))
             npx remotion still src/index.tsx EthosShort "out/check_$(printf '%03d' $sec).jpg" --frame=$frame --scale=0.5 --gl=swangle
           done

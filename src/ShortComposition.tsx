@@ -1,6 +1,6 @@
 import React from 'react';
 import { AbsoluteFill, Audio, staticFile, useCurrentFrame, useVideoConfig, interpolate } from 'remotion';
-import { SceneBackdrop } from './components/SceneBackdrop';
+import { SceneBackdrop, SceneId } from './components/SceneBackdrop';
 import { CartoonCharacter, PoseName } from './components/CartoonCharacter';
 import { ThreeHeroProp } from './components/ThreeHeroProp';
 import { WordCaptions } from './components/WordCaptions';
@@ -15,9 +15,21 @@ export const ShortComposition: React.FC = () => {
   const fCrack = frameAtWord('cracked', 1, 175);
   const fPinhole = frameAtWord('pinhole', 1, 270);
   const fThree = frameAtWord('three', 1, 410);
+  const fOutside = frameAtWord('Outside', 1, 510);
+  const fOuter = frameAtWord('outer', 1, 840);
+  const fBackup = frameAtWord('backup', 1, 960);
+  const fDrains = frameAtWord('drains', 1, 1060);
+  const fFrost = frameAtWord('frost', 1, 1170);
+  const fTouch = frameAtWord('touch', 1, 1280);
 
-  const scene: 'cabin' | 'holeMacro' | 'threePanes' =
-    frame < fPinhole - 10 ? 'cabin' : frame < fThree - 12 ? 'holeMacro' : 'threePanes';
+  let scene: SceneId = 'cabin';
+  if (frame < fPinhole - 10) scene = 'cabin';
+  else if (frame < fThree - 12) scene = 'holeMacro';
+  else if (frame < fOutside - 10) scene = 'threePanes';
+  else if (frame < fOuter - 10) scene = 'jetAltitude';
+  else if (frame < fDrains - 10) scene = 'threePanes';
+  else if (frame < fTouch - 10) scene = 'moistureFrost';
+  else scene = 'cabinWarning';
 
   const armProgress = interpolate(frame, [fGum - 12, fTouched], [0, 1], {
     extrapolateLeft: 'clamp',
@@ -25,17 +37,26 @@ export const ShortComposition: React.FC = () => {
   });
   const gumOnHole = frame >= fTouched && scene === 'cabin';
   const isCracked = frame >= fCrack && scene === 'cabin';
+  const frostMode = frame >= fFrost && scene === 'moistureFrost';
 
   let pose: PoseName = 'curious';
-  if (scene === 'threePanes') pose = 'pointDiagram';
-  else if (scene === 'holeMacro') pose = 'inspectGlass';
-  else if (isCracked) pose = 'shockRecoil';
-  else if (frame >= fGum - 15) pose = 'reachGum';
+  if (scene === 'cabin') {
+    if (isCracked) pose = 'shockRecoil';
+    else if (frame >= fGum - 15) pose = 'reachGum';
+  } else if (scene === 'holeMacro') {
+    pose = 'inspectGlass';
+  } else if (scene === 'threePanes') {
+    pose = frame >= fBackup ? 'thumbsUp' : 'pointDiagram';
+  } else if (scene === 'jetAltitude') {
+    pose = 'sweatPanic';
+  } else if (scene === 'moistureFrost') {
+    pose = frostMode ? 'shiverCold' : 'inspectGlass';
+  } else if (scene === 'cabinWarning') {
+    pose = 'thumbsUp';
+  }
 
-  // Camera Choreography:
-  // 1. Full-sized wide cabin frame (0 -> fGum-15)
-  // 2. Smooth zoom-in focusing on hand & chewing gum moving to window hole (fGum-15 -> fTouched)
-  // 3. Sudden snap zoom-out back to full scene on contact (fTouched) so glass cracking & shocked reaction shine!
+  const isCabinSeated = scene === 'cabin' || scene === 'holeMacro' || scene === 'cabinWarning';
+
   let camScale = 1;
   let camX = 0;
   let camY = 0;
@@ -48,7 +69,6 @@ export const ShortComposition: React.FC = () => {
       camX = interpolate(frame, [fGum - 15, fTouched], [0, -185], { extrapolateRight: 'clamp' });
       camY = interpolate(frame, [fGum - 15, fTouched], [0, 85], { extrapolateRight: 'clamp' });
     } else {
-      // Sudden snap zoom-out to full frame as glass cracks & character recoils
       camScale = interpolate(frame, [fTouched, fTouched + 4], [1.85, 1.0], {
         extrapolateLeft: 'clamp',
         extrapolateRight: 'clamp',
@@ -63,7 +83,7 @@ export const ShortComposition: React.FC = () => {
       });
     }
   } else if (scene === 'holeMacro') {
-    camScale = interpolate(frame, [fPinhole - 10, fThree - 12], [1.35, 1.95], {
+    camScale = interpolate(frame, [fPinhole - 10, fThree - 12], [1.35, 1.9], {
       extrapolateRight: 'clamp',
     });
     camX = -195;
@@ -72,7 +92,6 @@ export const ShortComposition: React.FC = () => {
 
   return (
     <AbsoluteFill style={{ backgroundColor: '#0f172a', overflow: 'hidden' }}>
-      {/* 2D Illustrated Background + Multi-Pose Cartoon Character Layer */}
       <div
         style={{
           position: 'absolute',
@@ -86,26 +105,30 @@ export const ShortComposition: React.FC = () => {
           gumOnHole={gumOnHole}
           isCracked={isCracked}
           crackStartFrame={fCrack}
+          frostMode={frostMode}
+          frostStartFrame={fFrost}
         />
         <svg viewBox="0 0 1080 1920" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}>
           <CartoonCharacter
             pose={pose}
             armProgress={armProgress}
-            actionStartFrame={fCrack}
-            x={scene === 'threePanes' ? 110 : 340}
-            y={scene === 'threePanes' ? 760 : 660}
-            scale={scene === 'threePanes' ? 0.92 : 1.0}
+            actionStartFrame={scene === 'cabin' ? fCrack : fTouch}
+            seated={isCabinSeated}
+            x={isCabinSeated ? 340 : 105}
+            y={isCabinSeated ? 660 : 655}
+            scale={isCabinSeated ? 1.0 : 0.98}
           />
         </svg>
       </div>
 
-      {/* Transparent 3D Hero Prop Overlay (Only Rotates During 3-Pane Cutaway) */}
-      {scene === 'threePanes' && (
+      {(scene === 'threePanes' || scene === 'jetAltitude') && (
         <ThreeHeroProp
           width={width}
           height={height}
-          startFrame={fThree - 12}
+          mode={scene}
+          startFrame={scene === 'threePanes' ? fThree - 12 : fOutside - 10}
           endFrame={TOTAL_FRAMES}
+          highlightBackup={frame >= fBackup}
         />
       )}
 
