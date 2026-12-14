@@ -3,19 +3,19 @@ import { useCurrentFrame, interpolate } from 'remotion';
 import { ThreeCanvas } from '@remotion/three';
 import * as THREE from 'three';
 
-export type SceneMode =
+export type ThreeMode =
   | 'cabin'
   | 'holeMacro'
   | 'threePanes'
-  | 'jetAltitude'
-  | 'pressureGauge'
-  | 'outerAndBackup'
+  | 'freezingSky'
+  | 'pressureRoom'
+  | 'shieldCutaway'
   | 'cabinWarning';
 
 interface Props {
   width: number;
   height: number;
-  mode: SceneMode;
+  mode: ThreeMode;
   gumOnHole: boolean;
   isCracked: boolean;
   crackStartFrame: number;
@@ -43,7 +43,6 @@ const CabinInterior3D: React.FC<{
       <ambientLight intensity={0.95} />
       <directionalLight position={[3, 7, 5]} intensity={1.15} />
 
-      {/* 3D Cabin Floor + Blue Aisle Accent */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
         <planeGeometry args={[12, 12]} />
         <meshStandardMaterial color="#1e293b" roughness={0.85} />
@@ -53,7 +52,6 @@ const CabinInterior3D: React.FC<{
         <meshBasicMaterial color="#38bdf8" />
       </mesh>
 
-      {/* Curved 3D Cabin Fuselage Wall & Structural Ribs */}
       <mesh position={[0.2, 2.2, -1.25]}>
         <boxGeometry args={[10, 4.8, 0.22]} />
         <meshStandardMaterial color="#e2e8f0" roughness={0.55} />
@@ -69,30 +67,24 @@ const CabinInterior3D: React.FC<{
         <meshStandardMaterial color="#2563eb" />
       </mesh>
 
-      {/* 3D Overhead Luggage Bin */}
       <mesh position={[0.1, 3.38, -0.65]} rotation={[0.32, 0, 0]}>
         <boxGeometry args={[9, 0.72, 1.05]} />
         <meshStandardMaterial color="#f8fafc" />
       </mesh>
 
-      {/* Minimal 3D Airplane Chair (Seat Cushion, Backrest, Headrest, Armrests) */}
       <group position={[-0.45, 0, -0.25]}>
-        {/* Seat Cushion */}
         <mesh position={[0.15, 0.56, 0.12]}>
           <boxGeometry args={[1.05, 0.24, 0.95]} />
           <meshStandardMaterial color="#1d4ed8" />
         </mesh>
-        {/* Backrest */}
         <mesh position={[-0.36, 1.25, 0.12]} rotation={[0, 0, 0.12]}>
           <boxGeometry args={[0.28, 1.42, 0.92]} />
           <meshStandardMaterial color="#1e40af" />
         </mesh>
-        {/* Headrest */}
         <mesh position={[-0.42, 2.02, 0.12]} rotation={[0, 0, 0.12]}>
           <boxGeometry args={[0.3, 0.36, 0.68]} />
           <meshStandardMaterial color="#3b82f6" />
         </mesh>
-        {/* Near & Far Armrests */}
         <mesh position={[0.18, 0.86, 0.58]}>
           <boxGeometry args={[0.85, 0.12, 0.13]} />
           <meshStandardMaterial color="#0f172a" />
@@ -103,7 +95,6 @@ const CabinInterior3D: React.FC<{
         </mesh>
       </group>
 
-      {/* 3D Recessed Airplane Window + Sky Glass + Bleed Hole */}
       <group position={[0.92, 1.82, -1.08]}>
         <mesh>
           <boxGeometry args={[1.38, 1.88, 0.08]} />
@@ -117,18 +108,15 @@ const CabinInterior3D: React.FC<{
           <planeGeometry args={[1.08, 1.58]} />
           <meshBasicMaterial color="#38bdf8" />
         </mesh>
-        {/* Drifting Cloud Outside Window */}
         <mesh position={[((frame * 0.015) % 0.8) - 0.4, 0.25, 0.07]}>
           <sphereGeometry args={[0.22, 12, 12]} />
           <meshBasicMaterial color="#ffffff" />
         </mesh>
-        {/* Bleed Hole */}
         <mesh position={[0, -0.58, 0.075]}>
           <circleGeometry args={[0.072, 24]} />
           <meshBasicMaterial color="#090d16" />
         </mesh>
 
-        {/* Gum Stuck on Bleed Hole */}
         {gumOnHole && (
           <group position={[0, -0.58, 0.09]}>
             <mesh scale={[1.25, 0.9, 1]}>
@@ -142,7 +130,6 @@ const CabinInterior3D: React.FC<{
           </group>
         )}
 
-        {/* Spiderweb Cracks */}
         {isCracked && (
           <group position={[0, -0.5, 0.085]} scale={[1, crackScale, 1]}>
             {[
@@ -160,7 +147,6 @@ const CabinInterior3D: React.FC<{
           </group>
         )}
 
-        {/* Warning Triangle Badge */}
         {showWarning && (
           <group position={[0, 0.15, 0.1]} scale={[1 + Math.sin(frame * 0.25) * 0.07, 1 + Math.sin(frame * 0.25) * 0.07, 1]}>
             <mesh>
@@ -187,44 +173,44 @@ const Airliner3D: React.FC = () => {
   const fuselageGeo = useMemo(() => {
     const pts = [
       new THREE.Vector2(0.0, -1.65),
-      new THREE.Vector2(0.24, -1.2),
-      new THREE.Vector2(0.36, -0.5),
-      new THREE.Vector2(0.38, 0.65),
-      new THREE.Vector2(0.32, 1.15),
-      new THREE.Vector2(0.16, 1.48),
+      new THREE.Vector2(0.22, -1.2),
+      new THREE.Vector2(0.35, -0.45),
+      new THREE.Vector2(0.36, 0.65),
+      new THREE.Vector2(0.31, 1.15),
+      new THREE.Vector2(0.15, 1.48),
       new THREE.Vector2(0.0, 1.65),
     ];
     return new THREE.LatheGeometry(pts, 28);
   }, []);
 
-  const hoverY = Math.sin(frame * 0.06) * 0.08;
-  const bankZ = Math.sin(frame * 0.05) * 0.07;
+  const hoverY = Math.sin(frame * 0.08) * 0.1;
+  const bankZ = Math.sin(frame * 0.06) * 0.08;
 
   return (
-    <group position={[0.58, 0.28 + hoverY, 0]} rotation={[0.18, -0.58, bankZ]} scale={[0.78, 0.78, 0.78]}>
+    <group position={[0.62, 0.3 + hoverY, 0]} rotation={[0.2, -0.55, bankZ]} scale={[0.74, 0.74, 0.74]}>
       <ambientLight intensity={1.15} />
       <directionalLight position={[4, 8, 5]} intensity={1.35} />
 
-      {/* Sculpted Aerodynamic Fuselage */}
+      {/* Clean White Sculpted Fuselage (No Overlapping Blue Cylinder Z-Fighting) */}
       <mesh geometry={fuselageGeo} rotation={[0, 0, -Math.PI / 2]}>
         <meshStandardMaterial color="#f8fafc" roughness={0.35} />
       </mesh>
 
-      {/* Blue Airline Livery Belly & Stripe */}
-      <mesh position={[0.05, -0.04, 0]} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.384, 0.37, 1.6, 24]} />
-        <meshStandardMaterial color="#1d4ed8" />
+      {/* Clean Blue Stripe Ring */}
+      <mesh position={[0.08, -0.02, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.366, 0.366, 1.35, 28, 1, true]} />
+        <meshStandardMaterial color="#1d4ed8" side={THREE.DoubleSide} />
       </mesh>
 
       {/* Cockpit Windshield */}
-      <mesh position={[1.25, 0.16, 0.2]} rotation={[0, 0.3, -0.35]}>
+      <mesh position={[1.25, 0.15, 0.19]} rotation={[0, 0.3, -0.35]}>
         <boxGeometry args={[0.26, 0.13, 0.24]} />
         <meshBasicMaterial color="#0f172a" />
       </mesh>
 
       {/* Row of Glowing Passenger Windows */}
-      {[-0.6, -0.3, 0, 0.3, 0.6, 0.9].map((wx, idx) => (
-        <mesh key={idx} position={[wx, 0.1, 0.37]}>
+      {[-0.5, -0.22, 0.06, 0.34, 0.62, 0.88].map((wx, idx) => (
+        <mesh key={idx} position={[wx, 0.1, 0.368]}>
           <circleGeometry args={[0.036, 12]} />
           <meshBasicMaterial color="#fef08a" />
         </mesh>
@@ -240,7 +226,7 @@ const Airliner3D: React.FC = () => {
         <meshStandardMaterial color="#cbd5e1" />
       </mesh>
 
-      {/* Swept Main Wings + Winglets + Twin Turbofan Engines */}
+      {/* Swept Main Wings + Winglets + Turbofan Engine */}
       <mesh position={[0.05, -0.08, 0.95]} rotation={[0.04, 0.38, 0]}>
         <boxGeometry args={[0.72, 0.06, 1.85]} />
         <meshStandardMaterial color="#e2e8f0" />
@@ -257,57 +243,59 @@ const Airliner3D: React.FC = () => {
         <cylinderGeometry args={[0.14, 0.14, 0.55, 18]} />
         <meshStandardMaterial color="#475569" />
       </mesh>
-
-      {/* 3D Outward Cabin Pressure Arrows (Shaft + Cone) */}
-      {[-0.45, 0.2, 0.85].map((ax, i) => {
-        const pulse = Math.sin(frame * 0.28 + i) * 0.16;
-        return (
-          <group key={i} position={[ax, 0.65 + pulse, 0.25]}>
-            <mesh position={[0, -0.18, 0]}>
-              <cylinderGeometry args={[0.035, 0.035, 0.24, 12]} />
-              <meshBasicMaterial color="#ef4444" />
-            </mesh>
-            <mesh position={[0, 0.05, 0]}>
-              <coneGeometry args={[0.12, 0.26, 14]} />
-              <meshBasicMaterial color="#ef4444" />
-            </mesh>
-          </group>
-        );
-      })}
     </group>
   );
 };
 
 const PressureGauge3D: React.FC = () => {
   const frame = useCurrentFrame();
-  const needleRot = -0.5 + Math.sin(frame * 0.22) * 0.55;
+  const needleRot = -0.55 + Math.sin(frame * 0.25) * 0.6;
 
   return (
-    <group position={[0.62, 0.25, 0]}>
+    <group position={[0.64, 0.28, 0]}>
       <ambientLight intensity={1.15} />
       <directionalLight position={[3, 6, 5]} intensity={1.2} />
-      <mesh position={[0, 0, -0.05]}>
-        <cylinderGeometry args={[1.05, 1.05, 0.16, 36]} rotation={[Math.PI / 2, 0, 0]} />
+
+      {/* Bezel Cylinder Properly Rotated on the Mesh */}
+      <mesh position={[0, 0, -0.06]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[1.05, 1.05, 0.14, 36]} />
         <meshStandardMaterial color="#0f172a" />
       </mesh>
-      <mesh position={[0, 0, 0.04]}>
+      <mesh position={[0, 0, 0.02]}>
         <circleGeometry args={[0.92, 36]} />
         <meshBasicMaterial color="#f8fafc" />
       </mesh>
-      <mesh position={[0, 0, 0.05]} rotation={[0, 0, -0.45]}>
+      <mesh position={[0, 0, 0.03]} rotation={[0, 0, -0.45]}>
         <ringGeometry args={[0.6, 0.86, 20, 1, 0, 1.35]} />
         <meshBasicMaterial color="#ef4444" />
       </mesh>
-      <group position={[0, 0, 0.06]} rotation={[0, 0, needleRot]}>
+      <group position={[0, 0, 0.04]} rotation={[0, 0, needleRot]}>
         <mesh position={[0, 0.32, 0]}>
           <boxGeometry args={[0.06, 0.64, 0.04]} />
           <meshBasicMaterial color="#0f172a" />
         </mesh>
       </group>
-      <mesh position={[0, 0, 0.08]}>
+      <mesh position={[0, 0, 0.06]}>
         <sphereGeometry args={[0.1, 16, 16]} />
         <meshBasicMaterial color="#ef4444" />
       </mesh>
+
+      {/* Outward Force Arrows Around Gauge */}
+      {[-0.95, 0.95].map((ax, i) => {
+        const push = Math.sin(frame * 0.28 + i) * 0.14;
+        return (
+          <group key={i} position={[ax + (ax > 0 ? push : -push), 0, 0]} rotation={[0, 0, ax > 0 ? -Math.PI / 2 : Math.PI / 2]}>
+            <mesh position={[0, -0.18, 0]}>
+              <cylinderGeometry args={[0.04, 0.04, 0.24, 12]} />
+              <meshBasicMaterial color="#ef4444" />
+            </mesh>
+            <mesh position={[0, 0.06, 0]}>
+              <coneGeometry args={[0.13, 0.26, 14]} />
+              <meshBasicMaterial color="#ef4444" />
+            </mesh>
+          </group>
+        );
+      })}
     </group>
   );
 };
@@ -332,7 +320,6 @@ const ExplodedPanes3D: React.FC<{
       <ambientLight intensity={1.15} />
       <directionalLight position={[4, 6, 5]} intensity={1.25} />
 
-      {/* Outer Pane */}
       <mesh position={[-spread, 0, 0]}>
         <boxGeometry args={[0.2, 2.25, 1.55]} />
         <meshStandardMaterial
@@ -342,7 +329,6 @@ const ExplodedPanes3D: React.FC<{
         />
       </mesh>
 
-      {/* Middle Backup Pane */}
       <mesh position={[0, 0, 0]}>
         <boxGeometry args={[0.13, 2.25, 1.55]} />
         <meshStandardMaterial
@@ -352,7 +338,6 @@ const ExplodedPanes3D: React.FC<{
         />
       </mesh>
 
-      {/* Inner Pane + Bleed Hole */}
       <mesh position={[spread, 0, 0]}>
         <boxGeometry args={[0.09, 2.25, 1.55]} />
         <meshStandardMaterial color="#e0f2fe" transparent opacity={0.65} />
@@ -401,9 +386,9 @@ export const ThreeSceneLayer: React.FC<Props> = ({
           showWarning={mode === 'cabinWarning'}
         />
       )}
-      {mode === 'jetAltitude' && <Airliner3D />}
-      {mode === 'pressureGauge' && <PressureGauge3D />}
-      {(mode === 'threePanes' || mode === 'outerAndBackup') && (
+      {mode === 'freezingSky' && <Airliner3D />}
+      {mode === 'pressureRoom' && <PressureGauge3D />}
+      {(mode === 'threePanes' || mode === 'shieldCutaway') && (
         <ExplodedPanes3D startFrame={startFrame} endFrame={endFrame} paneFocus={paneFocus} />
       )}
     </ThreeCanvas>

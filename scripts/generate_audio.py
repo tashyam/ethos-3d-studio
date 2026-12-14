@@ -46,6 +46,7 @@ async def main():
 
     os.makedirs("public/audio", exist_ok=True)
     mp3_path = "public/audio/voice.mp3"
+    if os.path.exists(mp3_path): os.remove(mp3_path)
     full_text = " ".join(r["line"].strip() for r in rows)
 
     words = await try_edge_tts(full_text, mp3_path)

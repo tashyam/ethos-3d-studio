@@ -2,7 +2,7 @@ import React from 'react';
 import { AbsoluteFill, Audio, staticFile, useCurrentFrame, useVideoConfig, interpolate } from 'remotion';
 import { SceneBackdrop, SceneId } from './components/SceneBackdrop';
 import { CartoonCharacter, PoseName } from './components/CartoonCharacter';
-import { ThreeSceneLayer, SceneMode } from './components/ThreeSceneLayer';
+import { ThreeSceneLayer, ThreeMode } from './components/ThreeSceneLayer';
 import { WordCaptions } from './components/WordCaptions';
 import { frameAtWord, TOTAL_FRAMES } from './data/tiempos';
 
@@ -24,13 +24,13 @@ export const ShortComposition: React.FC = () => {
   const fTouch = frameAtWord('touch', 1, 1280);
   const fSubscribe = frameAtWord('Subscribe', 1, 1420);
 
-  let mode: SceneMode | 'moistureFrost' = 'cabin';
+  let mode: ThreeMode | 'moistureFrost' = 'cabin';
   if (frame < fPinhole - 10) mode = 'cabin';
   else if (frame < fThree - 12) mode = 'holeMacro';
   else if (frame < fOutside - 10) mode = 'threePanes';
-  else if (frame < fPressurized - 10) mode = 'jetAltitude';
-  else if (frame < fOuter - 10) mode = 'pressureGauge';
-  else if (frame < fDrains - 10) mode = 'outerAndBackup';
+  else if (frame < fPressurized - 10) mode = 'freezingSky';
+  else if (frame < fOuter - 10) mode = 'pressureRoom';
+  else if (frame < fDrains - 10) mode = 'shieldCutaway';
   else if (frame < fTouch - 10) mode = 'moistureFrost';
   else mode = 'cabinWarning';
 
@@ -48,9 +48,11 @@ export const ShortComposition: React.FC = () => {
     else if (frame >= fGum - 15) pose = 'reachGum';
   } else if (mode === 'holeMacro') {
     pose = 'inspectGlass';
-  } else if (mode === 'threePanes' || mode === 'outerAndBackup') {
+  } else if (mode === 'threePanes' || mode === 'shieldCutaway') {
     pose = 'pointDiagram';
-  } else if (mode === 'jetAltitude' || mode === 'pressureGauge') {
+  } else if (mode === 'freezingSky') {
+    pose = 'shiverCold';
+  } else if (mode === 'pressureRoom') {
     pose = 'sweatPanic';
   } else if (mode === 'moistureFrost') {
     pose = frostMode ? 'shiverCold' : 'inspectGlass';
@@ -97,7 +99,13 @@ export const ShortComposition: React.FC = () => {
   const backdropScene: SceneId =
     mode === 'moistureFrost'
       ? 'moistureFrost'
-      : mode === 'threePanes' || mode === 'jetAltitude' || mode === 'pressureGauge' || mode === 'outerAndBackup'
+      : mode === 'freezingSky'
+      ? 'freezingSky'
+      : mode === 'pressureRoom'
+      ? 'pressureRoom'
+      : mode === 'shieldCutaway'
+      ? 'shieldCutaway'
+      : mode === 'threePanes'
       ? 'threePanes'
       : 'cabin';
 
@@ -111,13 +119,9 @@ export const ShortComposition: React.FC = () => {
           transformOrigin: 'center center',
         }}
       >
-        {/* Sky/Engineering/Frost Backdrop for Cutaways; Minimal 3D Cabin for Cabin Scenes */}
         {!isCabinSeated && (
           <SceneBackdrop
             scene={backdropScene}
-            gumOnHole={false}
-            isCracked={false}
-            crackStartFrame={0}
             frostMode={frostMode}
             frostStartFrame={fFrost}
           />
@@ -131,10 +135,10 @@ export const ShortComposition: React.FC = () => {
             gumOnHole={gumOnHole}
             isCracked={isCracked}
             crackStartFrame={fCrack}
-            startFrame={mode === 'outerAndBackup' ? fOuter - 10 : fThree - 12}
-            endFrame={mode === 'outerAndBackup' ? fDrains - 10 : fOutside - 10}
+            startFrame={mode === 'shieldCutaway' ? fOuter - 10 : fThree - 12}
+            endFrame={mode === 'shieldCutaway' ? fDrains - 10 : fOutside - 10}
             paneFocus={
-              mode === 'outerAndBackup' ? (frame >= fBackup ? 'backup' : 'outer') : 'all'
+              mode === 'shieldCutaway' ? (frame >= fBackup ? 'backup' : 'outer') : 'all'
             }
           />
         )}
