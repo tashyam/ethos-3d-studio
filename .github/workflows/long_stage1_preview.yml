@@ -26,7 +26,7 @@ jobs:
           mkdir -p out
           for i in $(seq 0 11); do
             frame=$((i * 120))
-            npx remotion still src/index.ts EthosLong "out/grid_$(printf '%02d' $i).jpg" --frame=$frame --scale=0.5 --gl=swangle
+            npx remotion still src/index.tsx EthosLong "out/grid_$(printf '%02d' $i).jpg" --frame=$frame --scale=0.5 --gl=swangle
           done
           python -c "
           from PIL import Image

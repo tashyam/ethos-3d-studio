@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "build": "remotion bundle src/index.ts"
+    "build": "remotion bundle src/index.tsx"
   },
   "dependencies": {
     "@react-three/fiber": "8.17.10",
