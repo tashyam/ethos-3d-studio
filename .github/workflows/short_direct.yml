@@ -24,13 +24,13 @@ jobs:
           npm install
           pip install -U edge-tts gTTS mutagen pillow numpy requests
 
-      - name: Generate Voice & Word-Sync Table
+      - name: Generate Clean Voice & Word-Sync Table
         run: python scripts/generate_audio.py
 
       - name: Render Check Stills & Run Quality Gate
         run: |
           mkdir -p out
-          for sec in $(seq 0 4 44); do
+          for sec in $(seq 0 3 15); do
             frame=$((sec * 30))
             npx remotion still src/index.tsx EthosShort "out/check_$(printf '%03d' $sec).jpg" --frame=$frame --scale=0.5 --gl=swangle
           done
@@ -45,4 +45,4 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
-          python scripts/send_telegram.py video out/ethos_short.mp4 "Ethos Vision Short Ready!"
+          python scripts/send_telegram.py video out/ethos_short.mp4 "Ethos Vision 20s Test Clip (Clean Audio + 3D Cabin)"

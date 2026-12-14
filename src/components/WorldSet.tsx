@@ -2,267 +2,233 @@ import React from 'react';
 import { useCurrentFrame, interpolate } from 'remotion';
 import { useThree } from '@react-three/fiber';
 import { FlatCharacter, CharacterPose } from './FlatCharacter';
-import { frameAtWord, TOTAL_FRAMES, WORD_TIMINGS } from '../data/tiempos';
+import { frameAtWord, TOTAL_FRAMES } from '../data/tiempos';
 
 export const WorldSet: React.FC = () => {
   const frame = useCurrentFrame();
 
-  // Exact word-anchored milestones (adapts automatically to spoken words)
   const fGum = frameAtWord('gum', 1, 75);
-  const fSucceed = frameAtWord('succeeded', 1, 145);
-  const fCrack = frameAtWord('cracked', 1, 180);
-  const fPinhole = frameAtWord('pinhole', 1, 250);
-  const fThreePanes = frameAtWord('three', 1, 410);
-  const fOutside = frameAtWord('Outside', 1, 510);
-  const fPressurized = frameAtWord('pressurized', 1, 610);
-  const fPass = frameAtWord('pass', 1, 780);
-  const fOuter = frameAtWord('outer', 1, 880);
-  const fBackup = frameAtWord('backup', 1, 980);
-  const fDrains = frameAtWord('drains', 1, 1080);
-  const fFrost = frameAtWord('frost', 1, 1180);
-  const fTouch = frameAtWord('touch', 1, 1280);
-  const fSmartest = frameAtWord('smartest', 1, 1380);
-  const fSubscribe = frameAtWord('Subscribe', 1, 1480);
+  const fTouched = frameAtWord('touched', 1, 145);
+  const fCrack = frameAtWord('cracked', 1, 175);
+  const fPinhole = frameAtWord('pinhole', 1, 270);
+  const fThree = frameAtWord('three', 1, 410);
 
-  // Determine which scene is active based on the spoken story (variable duration!)
-  type SceneId =
-    | 'cabinGumCrack'
-    | 'holeMacro'
-    | 'threePanes'
-    | 'jetSky'
-    | 'pressureGauge'
-    | 'airThroughHole'
-    | 'outerAndBackup'
-    | 'moistureAndFrost'
-    | 'cabinWarning';
+  type SceneMode = 'cabinSequence' | 'holeMacro' | 'threePanes';
+  let mode: SceneMode = 'cabinSequence';
+  if (frame < fPinhole - 10) mode = 'cabinSequence';
+  else if (frame < fThree - 12) mode = 'holeMacro';
+  else mode = 'threePanes';
 
-  let scene: SceneId = 'cabinGumCrack';
-  if (frame < fPinhole - 8) scene = 'cabinGumCrack';
-  else if (frame < fThreePanes - 8) scene = 'holeMacro';
-  else if (frame < fOutside - 8) scene = 'threePanes';
-  else if (frame < fPressurized - 8) scene = 'jetSky';
-  else if (frame < fPass - 8) scene = 'pressureGauge';
-  else if (frame < fOuter - 8) scene = 'airThroughHole';
-  else if (frame < fDrains - 8) scene = 'outerAndBackup';
-  else if (frame < fTouch - 8) scene = 'moistureAndFrost';
-  else if (frame < fSmartest - 8) scene = 'cabinWarning';
-  else if (frame < fSubscribe - 8) scene = 'jetSky';
-  else scene = 'cabinWarning';
-
-  // Exact choreography for Scene 1 (Cabin Gum -> Touch -> Sudden Zoom-Out -> Glass Cracks & Expression Change)
-  const armProgress = interpolate(frame, [fGum - 10, fSucceed], [0, 1], {
+  const armProgress = interpolate(frame, [fGum - 12, fTouched], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
   const isCracked = frame >= fCrack;
-  const gumStuckOnHole = frame >= fSucceed;
+  const gumAttached = frame >= fTouched;
 
-  let cabinPose: CharacterPose = 'lookWindow';
-  if (isCracked) cabinPose = 'shockRecoil';
-  else if (frame >= fGum - 15) cabinPose = 'reachGum';
+  let pose: CharacterPose = 'lookWindow';
+  if (mode === 'holeMacro') pose = 'inspectGlass';
+  else if (isCracked) pose = 'shockRecoil';
+  else if (frame >= fGum - 15) pose = 'reachGum';
 
   // Camera Choreography:
-  // 1) Starts FULL-SIZED wide frame (0 -> fGum-15)
-  // 2) Focuses/zooms in on hand & gum moving toward window hole (fGum-15 -> fSucceed)
-  // 3) Sudden snap zoom-out back to full cabin frame on contact (fSucceed) so glass cracking & shocked expression shine!
+  // 1. Starts FULL-SIZED wide angled 3D cabin shot (0 -> fGum-15)
+  // 2. Smoothly punches in onto hand + gum moving toward window hole (fGum-15 -> fTouched)
+  // 3. Sudden snap zoom-out to full cabin frame on contact (fTouched) as glass cracks & character recoils!
   useThree(({ camera }) => {
-    if (scene === 'cabinGumCrack') {
+    if (mode === 'cabinSequence') {
       if (frame < fGum - 15) {
-        // Full-sized wide cabin frame
-        camera.position.set(0.15 + Math.sin(frame * 0.02) * 0.12, 1.72, 4.45);
-        camera.lookAt(0.55, 1.55, -0.4);
-      } else if (frame < fSucceed) {
-        // Punch-in focus on hand + gum moving to glass hole
-        const z = interpolate(frame, [fGum - 15, fSucceed], [4.2, 2.35], { extrapolateRight: 'clamp' });
-        const x = interpolate(frame, [fGum - 15, fSucceed], [0.35, 0.85], { extrapolateRight: 'clamp' });
-        camera.position.set(x, 1.48, z);
-        camera.lookAt(0.95, 1.32, -0.75);
+        camera.position.set(-0.65 + Math.sin(frame * 0.02) * 0.15, 1.85, 4.75);
+        camera.lookAt(0.35, 1.5, -0.3);
+      } else if (frame < fTouched) {
+        const z = interpolate(frame, [fGum - 15, fTouched], [4.4, 2.35], { extrapolateRight: 'clamp' });
+        const x = interpolate(frame, [fGum - 15, fTouched], [-0.4, 0.72], { extrapolateRight: 'clamp' });
+        camera.position.set(x, 1.52, z);
+        camera.lookAt(0.88, 1.38, -0.7);
       } else {
-        // Sudden zoom-out to full frame as glass cracks & character reacts!
-        const postCrackZoom = interpolate(frame, [fSucceed, fSucceed + 5, fPinhole - 8], [2.4, 4.4, 4.15], {
+        // Sudden zoom-out to full scene so glass cracks + shocked reaction land together
+        const z = interpolate(frame, [fTouched, fTouched + 4, fPinhole - 10], [2.4, 4.65, 4.35], {
           extrapolateLeft: 'clamp',
           extrapolateRight: 'clamp',
         });
-        camera.position.set(0.25, 1.7, postCrackZoom);
-        camera.lookAt(0.6, 1.55, -0.4);
+        camera.position.set(-0.55, 1.82, z);
+        camera.lookAt(0.35, 1.5, -0.3);
       }
-    } else if (scene === 'holeMacro') {
-      const z = interpolate(frame, [fPinhole - 8, fThreePanes - 8], [3.4, 1.9], { extrapolateRight: 'clamp' });
-      camera.position.set(1.12, 1.2, z);
-      camera.lookAt(1.15, 1.18, -0.92);
-    } else if (scene === 'threePanes') {
-      const orbit = interpolate(frame, [fThreePanes - 8, fOutside - 8], [-0.45, 0.45]);
-      camera.position.set(Math.sin(orbit) * 4.3, 1.85, Math.cos(orbit) * 4.3);
-      camera.lookAt(0, 1.5, 0);
-    } else if (scene === 'jetSky') {
-      camera.position.set(-0.5 + Math.sin(frame * 0.02) * 0.4, 1.95, 4.5);
-      camera.lookAt(0, 1.55, 0);
-    } else if (scene === 'pressureGauge') {
-      const z = interpolate(frame, [fPressurized - 8, fPass - 8], [4.1, 2.55]);
-      camera.position.set(0.35, 1.7, z);
-      camera.lookAt(0.5, 1.7, -0.4);
-    } else if (scene === 'airThroughHole') {
-      const z = interpolate(frame, [fPass - 8, fOuter - 8], [3.6, 2.2]);
-      camera.position.set(0.95, 1.15, z);
-      camera.lookAt(1.05, 0.98, 0);
-    } else if (scene === 'outerAndBackup') {
-      const targetX = frame >= fBackup ? 0.0 : -1.05;
-      camera.position.set(targetX, 1.6, 2.75);
-      camera.lookAt(targetX, 1.5, 0);
-    } else if (scene === 'moistureAndFrost') {
-      const targetY = frame >= fFrost ? 1.55 : 1.05;
-      camera.position.set(0.25, targetY, 2.55);
-      camera.lookAt(0.3, targetY - 0.1, -0.2);
+    } else if (mode === 'holeMacro') {
+      const z = interpolate(frame, [fPinhole - 10, fThree - 12], [3.3, 1.85], { extrapolateRight: 'clamp' });
+      camera.position.set(0.85, 1.25, z);
+      camera.lookAt(1.05, 1.22, -0.92);
     } else {
-      camera.position.set(0.25, 1.72, 4.1);
-      camera.lookAt(0.55, 1.55, -0.4);
+      const orbit = interpolate(frame, [fThree - 12, TOTAL_FRAMES], [-0.42, 0.42]);
+      camera.position.set(Math.sin(orbit) * 4.4, 1.85, Math.cos(orbit) * 4.4);
+      camera.lookAt(0, 1.5, 0);
     }
   });
 
-  const isSkyScene =
-    scene === 'threePanes' ||
-    scene === 'jetSky' ||
-    scene === 'airThroughHole' ||
-    scene === 'outerAndBackup';
-
-  const isCharacterSpeaking =
-    frame >= fSubscribe && WORD_TIMINGS.some((w) => frame >= w.startFrame && frame <= w.endFrame);
-
   return (
     <>
-      <color attach="background" args={[isSkyScene ? '#0284c7' : '#1e293b']} />
-      <ambientLight intensity={0.95} />
-      <directionalLight position={[5, 8, 6]} intensity={1.1} />
+      <color attach="background" args={[mode === 'threePanes' ? '#0284c7' : '#0f172a']} />
+      <ambientLight intensity={0.85} />
+      <directionalLight position={[4, 8, 6]} intensity={1.25} />
+      <pointLight position={[1.2, 2.0, -0.5]} intensity={0.9} color="#7dd3fc" />
 
-      {/* 15 Moving Clouds */}
-      {Array.from({ length: 15 }).map((_, i) => {
-        const x = ((i * 2.2 + frame * (0.045 + (i % 3) * 0.015)) % 14) - 7;
-        const y = 0.5 + (i % 5) * 0.8;
-        const z = -3.4 - (i % 4) * 0.65;
+      {/* Volumetric Sky & Drifting Clouds Outside the Window */}
+      {Array.from({ length: 16 }).map((_, i) => {
+        const x = ((i * 2.1 + frame * (0.045 + (i % 3) * 0.015)) % 14) - 7;
+        const y = 0.6 + (i % 5) * 0.75;
+        const z = -3.6 - (i % 4) * 0.65;
         return (
           <mesh key={i} position={[x, y, z]}>
-            <sphereGeometry args={[0.26 + (i % 3) * 0.11, 12, 12]} />
+            <sphereGeometry args={[0.3 + (i % 3) * 0.12, 14, 14]} />
             <meshStandardMaterial color="#f8fafc" />
           </mesh>
         );
       })}
 
-      {/* CABIN INTERIOR SCENES (Gum/Crack, Hole Macro, Warning) */}
-      {(scene === 'cabinGumCrack' || scene === 'holeMacro' || scene === 'cabinWarning') && (
+      {/* TRUE 3D AIRLINER CABIN INTERIOR */}
+      {(mode === 'cabinSequence' || mode === 'holeMacro') && (
         <group>
+          {/* Cabin Carpet Floor + Aisle Lighting Strip */}
           <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
-            <planeGeometry args={[12, 12]} />
-            <meshStandardMaterial color="#334155" />
+            <planeGeometry args={[12, 14]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.85} />
           </mesh>
-          <mesh position={[0, 2.2, -1.15]}>
-            <boxGeometry args={[9, 4.6, 0.25]} />
-            <meshStandardMaterial color="#e2e8f0" />
-          </mesh>
-          <mesh position={[0, 0.9, -1.01]}>
-            <boxGeometry args={[9, 0.14, 0.05]} />
-            <meshStandardMaterial color="#2563eb" />
-          </mesh>
-          <mesh position={[-1.2, 0.85, -0.35]}>
-            <boxGeometry args={[0.85, 1.7, 0.35]} />
-            <meshStandardMaterial color="#1d4ed8" />
-          </mesh>
-
-          {/* Bold-Outlined Cabin Window + Sky + Bleed Hole */}
-          <mesh position={[1.15, 1.85, -0.98]}>
-            <planeGeometry args={[1.54, 2.08]} />
-            <meshBasicMaterial color="#0f172a" />
-          </mesh>
-          <mesh position={[1.15, 1.85, -0.96]}>
-            <planeGeometry args={[1.32, 1.86]} />
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-1.45, 0.01, 0]}>
+            <planeGeometry args={[0.12, 14]} />
             <meshBasicMaterial color="#38bdf8" />
           </mesh>
-          <mesh position={[1.15, 1.15, -0.94]}>
-            <circleGeometry args={[0.085, 24]} />
-            <meshBasicMaterial color="#0f172a" />
+
+          {/* Angled 3D Fuselage Wall & Structural Ribs */}
+          <mesh position={[0.4, 2.2, -1.25]} rotation={[0, -0.08, 0]}>
+            <boxGeometry args={[10, 4.8, 0.25]} />
+            <meshStandardMaterial color="#e2e8f0" roughness={0.5} />
+          </mesh>
+          {[-2.2, -0.3, 2.4].map((rx, idx) => (
+            <mesh key={idx} position={[rx, 2.2, -1.08]}>
+              <boxGeometry args={[0.24, 4.6, 0.16]} />
+              <meshStandardMaterial color="#cbd5e1" />
+            </mesh>
+          ))}
+
+          {/* Overhead Luggage Bin */}
+          <mesh position={[0.1, 3.35, -0.65]} rotation={[0.35, 0, 0]}>
+            <boxGeometry args={[9, 0.75, 1.1]} />
+            <meshStandardMaterial color="#f1f5f9" />
           </mesh>
 
-          {/* Chewing Gum Stuck on Bleed Hole at Contact */}
-          {scene === 'cabinGumCrack' && gumStuckOnHole && (
-            <group position={[1.15, 1.15, -0.92]}>
-              <mesh scale={[1.25, 0.9, 1]}>
-                <circleGeometry args={[0.15, 20]} />
-                <meshBasicMaterial color="#0f172a" />
-              </mesh>
-              <mesh position={[0, 0, 0.005]} scale={[1.2, 0.85, 1]}>
-                <circleGeometry args={[0.12, 20]} />
-                <meshBasicMaterial color="#f472b6" />
-              </mesh>
-            </group>
-          )}
+          {/* 3D Passenger Seat (Cushion, Backrest, Headrest, Armrest) */}
+          <group position={[-0.15, 0, -0.25]}>
+            {/* Seat Cushion */}
+            <mesh position={[0.1, 0.55, 0.15]}>
+              <boxGeometry args={[1.05, 0.24, 0.95]} />
+              <meshStandardMaterial color="#1d4ed8" />
+            </mesh>
+            {/* Seat Backrest */}
+            <mesh position={[-0.38, 1.25, 0.15]} rotation={[0, 0, 0.12]}>
+              <boxGeometry args={[0.28, 1.45, 0.92]} />
+              <meshStandardMaterial color="#1e40af" />
+            </mesh>
+            {/* Headrest Pillow */}
+            <mesh position={[-0.44, 2.02, 0.15]} rotation={[0, 0, 0.12]}>
+              <boxGeometry args={[0.3, 0.36, 0.65]} />
+              <meshStandardMaterial color="#3b82f6" />
+            </mesh>
+            {/* Armrest */}
+            <mesh position={[0.15, 0.85, 0.62]}>
+              <boxGeometry args={[0.85, 0.12, 0.14]} />
+              <meshStandardMaterial color="#0f172a" />
+            </mesh>
+          </group>
 
-          {/* Animated Spiderweb Cracks Spreading When "cracked" Is Spoken */}
-          {scene === 'cabinGumCrack' && isCracked && (
-            <group position={[1.15, 1.25, -0.9]}>
-              {[
-                { rot: 0.42, len: 1.45, x: 0.1, y: 0.35 },
-                { rot: -0.52, len: 1.35, x: -0.15, y: 0.3 },
-                { rot: 1.15, len: 0.95, x: 0.25, y: 0.15 },
-                { rot: -1.25, len: 0.9, x: -0.22, y: 0.1 },
-                { rot: 0.12, len: 1.55, x: 0.02, y: 0.5 },
-              ].map((c, idx) => {
-                const grow = interpolate(frame, [fCrack, fCrack + 8], [0.1, 1], {
-                  extrapolateLeft: 'clamp',
-                  extrapolateRight: 'clamp',
-                });
-                return (
-                  <mesh key={idx} position={[c.x, c.y, 0]} rotation={[0, 0, c.rot]} scale={[1, grow, 1]}>
-                    <planeGeometry args={[0.045, c.len]} />
-                    <meshBasicMaterial color="#ffffff" />
-                  </mesh>
-                );
-              })}
-            </group>
-          )}
+          {/* Foreground Seat Back on Far Left for 3D Depth */}
+          <mesh position={[-1.95, 1.15, 0.85]} rotation={[0, 0.15, 0.1]}>
+            <boxGeometry args={[0.32, 1.9, 1.1]} />
+            <meshStandardMaterial color="#1e3a8a" />
+          </mesh>
 
-          {/* Warning Triangle on Final Cabin Scene */}
-          {scene === 'cabinWarning' && frame < fSubscribe - 8 && (
-            <group position={[1.15, 1.55, -0.78]}>
-              <mesh>
-                <circleGeometry args={[0.45, 3]} />
-                <meshBasicMaterial color="#0f172a" />
-              </mesh>
-              <mesh position={[0, 0, 0.005]}>
-                <circleGeometry args={[0.38, 3]} />
-                <meshBasicMaterial color="#ef4444" />
-              </mesh>
-              <mesh position={[0, 0.04, 0.01]}>
-                <planeGeometry args={[0.07, 0.24]} />
-                <meshBasicMaterial color="#ffffff" />
-              </mesh>
-              <mesh position={[0, -0.16, 0.01]}>
-                <circleGeometry args={[0.045, 12]} />
-                <meshBasicMaterial color="#ffffff" />
-              </mesh>
-            </group>
-          )}
+          {/* Recessed 3D Airplane Window Frame + Sky Glass + Bleed Hole */}
+          <group position={[1.12, 1.82, -1.06]}>
+            {/* Dark Rubber Seal */}
+            <mesh>
+              <boxGeometry args={[1.45, 1.95, 0.08]} />
+              <meshStandardMaterial color="#1e293b" />
+            </mesh>
+            {/* Inner Bezel */}
+            <mesh position={[0, 0, 0.03]}>
+              <boxGeometry args={[1.28, 1.78, 0.06]} />
+              <meshStandardMaterial color="#f8fafc" />
+            </mesh>
+            {/* Sky Glass */}
+            <mesh position={[0, 0, 0.065]}>
+              <planeGeometry args={[1.14, 1.64]} />
+              <meshBasicMaterial color="#38bdf8" />
+            </mesh>
+            {/* Sun Glint */}
+            <mesh position={[-0.25, 0.45, 0.07]} rotation={[0, 0, 0.4]}>
+              <planeGeometry args={[0.18, 0.7]} />
+              <meshBasicMaterial color="#bae6fd" transparent opacity={0.45} />
+            </mesh>
+            {/* Bleed Hole */}
+            <mesh position={[0, -0.62, 0.075]}>
+              <circleGeometry args={[0.075, 24]} />
+              <meshBasicMaterial color="#090d16" />
+            </mesh>
 
+            {/* Chewing Gum Pressed Onto Bleed Hole */}
+            {gumAttached && (
+              <group position={[0, -0.62, 0.09]}>
+                <mesh scale={[1.25, 0.9, 1]}>
+                  <circleGeometry args={[0.15, 20]} />
+                  <meshBasicMaterial color="#090d16" />
+                </mesh>
+                <mesh position={[0, 0, 0.005]} scale={[1.2, 0.85, 1]}>
+                  <circleGeometry args={[0.115, 20]} />
+                  <meshBasicMaterial color="#f472b6" />
+                </mesh>
+              </group>
+            )}
+
+            {/* Realistic Spiderweb Cracks Spreading From the Gum */}
+            {isCracked && (
+              <group position={[0, -0.52, 0.085]}>
+                {[
+                  { rot: 0.38, len: 1.35, x: 0.14, y: 0.42 },
+                  { rot: -0.46, len: 1.25, x: -0.16, y: 0.38 },
+                  { rot: 0.95, len: 0.85, x: 0.28, y: 0.18 },
+                  { rot: -1.05, len: 0.82, x: -0.26, y: 0.15 },
+                  { rot: 0.08, len: 1.45, x: 0.02, y: 0.55 },
+                  { rot: 1.45, len: 0.65, x: 0.22, y: -0.02 },
+                ].map((c, idx) => {
+                  const grow = interpolate(frame, [fCrack, fCrack + 7], [0.1, 1], {
+                    extrapolateLeft: 'clamp',
+                    extrapolateRight: 'clamp',
+                  });
+                  return (
+                    <mesh key={idx} position={[c.x, c.y, 0]} rotation={[0, 0, c.rot]} scale={[1, grow, 1]}>
+                      <planeGeometry args={[0.032, c.len]} />
+                      <meshBasicMaterial color="#ffffff" />
+                    </mesh>
+                  );
+                })}
+              </group>
+            )}
+          </group>
+
+          {/* Complete Seated Character in Seat */}
           <FlatCharacter
-            position={[0.18, 0, -0.15]}
+            position={[-0.08, 0.05, 0.12]}
             turnDirection={1}
-            actionStartFrame={scene === 'cabinGumCrack' ? fCrack : fTouch}
-            pose={
-              scene === 'holeMacro'
-                ? 'inspectGlass'
-                : scene === 'cabinWarning'
-                ? frame >= fSubscribe - 8
-                  ? 'thumbsUp'
-                  : 'shockRecoil'
-                : cabinPose
-            }
+            actionStartFrame={fCrack}
+            pose={pose}
             armProgress={armProgress}
-            isSpeaking={isCharacterSpeaking}
-            shirtColor="#ef4444"
+            seated={true}
+            shirtColor="#dc2626"
           />
         </group>
       )}
 
-      {/* 3-PANE EXPLODED WINDOW & AIR FLOW & BACKUP SHIELD */}
-      {(scene === 'threePanes' || scene === 'airThroughHole' || scene === 'outerAndBackup') && (
+      {/* 3-PANE EXPLODED WINDOW REVEAL */}
+      {mode === 'threePanes' && (
         <group position={[0, 1.5, 0]}>
           <mesh position={[-1.05, 0, 0]}>
             <boxGeometry args={[0.18, 2.35, 1.65]} />
@@ -270,11 +236,7 @@ export const WorldSet: React.FC = () => {
           </mesh>
           <mesh position={[0, 0, 0]}>
             <boxGeometry args={[0.12, 2.35, 1.65]} />
-            <meshStandardMaterial
-              color={frame >= fBackup && scene === 'outerAndBackup' ? '#22d3ee' : '#7dd3fc'}
-              transparent
-              opacity={frame >= fBackup && scene === 'outerAndBackup' ? 0.92 : 0.65}
-            />
+            <meshStandardMaterial color="#7dd3fc" transparent opacity={0.68} />
           </mesh>
           <mesh position={[1.05, 0, 0]}>
             <boxGeometry args={[0.09, 2.35, 1.65]} />
@@ -294,124 +256,12 @@ export const WorldSet: React.FC = () => {
             );
           })}
           <FlatCharacter
-            position={[-1.85, -1.5, 0.75]}
+            position={[-1.75, -1.5, 0.75]}
             turnDirection={1}
-            actionStartFrame={fThreePanes}
-            pose={scene === 'airThroughHole' ? 'inspectGlass' : 'pointDiagram'}
-            isSpeaking={false}
+            actionStartFrame={fThree}
+            pose="pointDiagram"
+            seated={false}
             shirtColor="#2563eb"
-          />
-        </group>
-      )}
-
-      {/* EXTERIOR AIRLINER IN CLOUDS */}
-      {scene === 'jetSky' && (
-        <group position={[0, 1.55, 0]} rotation={[0.08, -0.25, Math.sin(frame * 0.04) * 0.04]}>
-          <mesh rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.62, 0.62, 3.8, 24]} />
-            <meshStandardMaterial color="#f8fafc" />
-          </mesh>
-          <mesh position={[2.15, 0, 0]} rotation={[0, 0, -Math.PI / 2]}>
-            <coneGeometry args={[0.62, 0.9, 24]} />
-            <meshStandardMaterial color="#f8fafc" />
-          </mesh>
-          <mesh position={[-1.75, 0.75, 0]} rotation={[0, 0, 0.35]}>
-            <boxGeometry args={[0.7, 1.1, 0.1]} />
-            <meshStandardMaterial color="#dc2626" />
-          </mesh>
-          <mesh position={[1.95, 0.25, 0.42]}>
-            <boxGeometry args={[0.45, 0.22, 0.35]} />
-            <meshBasicMaterial color="#0f172a" />
-          </mesh>
-          <mesh position={[0.1, -0.1, 1.15]} rotation={[0.05, 0.35, 0]}>
-            <boxGeometry args={[1.1, 0.08, 2.4]} />
-            <meshStandardMaterial color="#cbd5e1" />
-          </mesh>
-          <mesh position={[0.3, -0.25, 1.1]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.2, 0.2, 0.75, 16]} />
-            <meshStandardMaterial color="#475569" />
-          </mesh>
-        </group>
-      )}
-
-      {/* CABIN PRESSURE GAUGE */}
-      {scene === 'pressureGauge' && (
-        <group position={[0, 1.5, 0]}>
-          <mesh position={[0.55, 0.25, -0.41]}>
-            <circleGeometry args={[0.94, 32]} />
-            <meshBasicMaterial color="#0f172a" />
-          </mesh>
-          <mesh position={[0.55, 0.25, -0.4]}>
-            <circleGeometry args={[0.84, 32]} />
-            <meshBasicMaterial color="#f8fafc" />
-          </mesh>
-          <mesh position={[0.55, 0.25, -0.39]} rotation={[0, 0, -0.4]}>
-            <ringGeometry args={[0.55, 0.78, 16, 1, 0, 1.3]} />
-            <meshBasicMaterial color="#ef4444" />
-          </mesh>
-          <group position={[0.55, 0.25, -0.38]} rotation={[0, 0, -0.3 + Math.sin(frame * 0.22) * 0.48]}>
-            <mesh position={[0, 0.28, 0]}>
-              <planeGeometry args={[0.055, 0.56]} />
-              <meshBasicMaterial color="#0f172a" />
-            </mesh>
-          </group>
-          <FlatCharacter
-            position={[-0.85, -1.5, 0.3]}
-            turnDirection={1}
-            actionStartFrame={fPressurized}
-            pose="sweatPanic"
-            isSpeaking={false}
-            shirtColor="#ef4444"
-          />
-        </group>
-      )}
-
-      {/* MOISTURE DRAIN & FROST FREEZE */}
-      {scene === 'moistureAndFrost' && (
-        <group position={[0, 1.5, 0]}>
-          <mesh position={[0.35, 0, -0.3]}>
-            <planeGeometry args={[2.3, 2.8]} />
-            <meshStandardMaterial color="#0284c7" />
-          </mesh>
-          <mesh position={[0.35, -0.75, -0.28]}>
-            <circleGeometry args={[0.14, 24]} />
-            <meshBasicMaterial color="#0f172a" />
-          </mesh>
-          {frame < fFrost &&
-            [0, 1, 2].map((d) => {
-              const dropY = 0.1 - ((frame * 0.06 + d * 0.45) % 1.35);
-              return (
-                <mesh key={d} position={[0.35, dropY, -0.2]}>
-                  <sphereGeometry args={[0.095, 12, 12]} />
-                  <meshBasicMaterial color="#bae6fd" />
-                </mesh>
-              );
-            })}
-          {frame >= fFrost &&
-            Array.from({ length: 12 }).map((_, fIdx) => {
-              const grow = interpolate(frame, [fFrost, fFrost + 15], [0.1, 1], {
-                extrapolateLeft: 'clamp',
-                extrapolateRight: 'clamp',
-              });
-              return (
-                <mesh
-                  key={fIdx}
-                  position={[-0.25 + (fIdx % 4) * 0.38, -0.7 + Math.floor(fIdx / 4) * 0.65, -0.22]}
-                  scale={[grow, grow, grow]}
-                  rotation={[0, 0, fIdx * 0.6]}
-                >
-                  <octahedronGeometry args={[0.2, 0]} />
-                  <meshBasicMaterial color="#e0f2fe" />
-                </mesh>
-              );
-            })}
-          <FlatCharacter
-            position={[-1.1, -1.5, 0.45]}
-            turnDirection={1}
-            actionStartFrame={fFrost}
-            pose={frame >= fFrost ? 'shiverCold' : 'inspectGlass'}
-            isSpeaking={false}
-            shirtColor="#10b981"
           />
         </group>
       )}

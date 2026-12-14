@@ -1,18 +1,6 @@
 [
-  { "id": 1, "line": "He tried to plug the tiny hole in an airplane window with chewing gum at thirty five thousand feet.", "cameraMove": "zoomIn", "gagWord": "gum", "gagType": "panic" },
-  { "id": 2, "line": "And if he had succeeded, the window could have cracked under pressure.", "cameraMove": "panLeft", "gagWord": "cracked", "gagType": "shock" },
-  { "id": 3, "line": "That tiny pinhole at the bottom of every plane window isn't a manufacturing mistake.", "cameraMove": "dollyBack", "gagWord": "pinhole", "gagType": "point" },
-  { "id": 4, "line": "It's called a bleed hole, and it's literally keeping the glass from exploding.", "cameraMove": "panRight", "gagWord": "exploding", "gagType": "jump" },
-  { "id": 5, "line": "See, an airplane window isn't one sheet of glass. It's three separate panes.", "cameraMove": "orbit", "gagWord": "three", "gagType": "point" },
-  { "id": 6, "line": "Outside the plane, air pressure is so low you'd pass out in seconds.", "cameraMove": "panLeft", "gagWord": "low", "gagType": "shock" },
-  { "id": 7, "line": "Inside the cabin, pumps keep the air pressurized so you can breathe normally.", "cameraMove": "zoomIn", "gagWord": "pressurized", "gagType": "nod" },
-  { "id": 8, "line": "That creates massive force pushing outward against every single window.", "cameraMove": "panRight", "gagWord": "force", "gagType": "jump" },
-  { "id": 9, "line": "The tiny bleed hole lets cabin pressure pass safely through the inner pane.", "cameraMove": "dollyBack", "gagWord": "pass", "gagType": "point" },
-  { "id": 10, "line": "So the super strong outer pane takes almost the entire pressure load.", "cameraMove": "orbit", "gagWord": "outer", "gagType": "nod" },
-  { "id": 11, "line": "That means the middle pane acts as a backup shield in case the outer glass ever fails.", "cameraMove": "panLeft", "gagWord": "backup", "gagType": "point" },
-  { "id": 12, "line": "And the hole has a second job too. It drains trapped moisture between the panes.", "cameraMove": "zoomIn", "gagWord": "moisture", "gagType": "nod" },
-  { "id": 13, "line": "Without it, frost and fog would completely blind your view of the clouds.", "cameraMove": "panRight", "gagWord": "frost", "gagType": "shock" },
-  { "id": 14, "line": "So next time you see that little hole, don't touch it.", "cameraMove": "dollyBack", "gagWord": "touch", "gagType": "panic" },
-  { "id": 15, "line": "It's the cheapest, smartest safety valve on the entire aircraft.", "cameraMove": "orbit", "gagWord": "smartest", "gagType": "nod" },
-  { "id": 16, "line": "Subscribe to Ethos Vision for more hidden rules hiding in plain sight.", "cameraMove": "zoomIn", "gagWord": "Ethos", "gagType": "jump" }
+  { "id": 1, "line": "He tried to plug the tiny hole in an airplane window with chewing gum at thirty five thousand feet.", "cameraMove": "zoomIn", "gagWord": "gum", "gagType": "reachGum" },
+  { "id": 2, "line": "And the second it touched the glass, the window cracked under massive cabin pressure.", "cameraMove": "zoomOut", "gagWord": "cracked", "gagType": "shockRecoil" },
+  { "id": 3, "line": "That tiny pinhole at the bottom of every plane window isn't a mistake—it's a bleed hole.", "cameraMove": "macro", "gagWord": "pinhole", "gagType": "inspectGlass" },
+  { "id": 4, "line": "It balances pressure across three separate panes so the glass never explodes mid-flight.", "cameraMove": "orbit", "gagWord": "three", "gagType": "pointDiagram" }
 ]
