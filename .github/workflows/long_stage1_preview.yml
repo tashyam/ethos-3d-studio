@@ -1,0 +1,40 @@
+name: Ethos Long - Stage 1 Preview Grid
+on:
+  workflow_dispatch:
+
+jobs:
+  preview_grid:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install & Generate Preview Grid
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          npm install
+          pip install edge-tts pillow numpy requests
+          python scripts/generate_audio.py
+          mkdir -p out
+          for i in $(seq 0 11); do
+            frame=$((i * 120))
+            npx remotion still src/index.ts EthosLong "out/grid_$(printf '%02d' $i).jpg" --frame=$frame --scale=0.5 --gl=swangle
+          done
+          python -c "
+          from PIL import Image
+          import glob
+          imgs = [Image.open(p) for p in sorted(glob.glob('out/grid_*.jpg'))]
+          w, h = imgs[0].size
+          grid = Image.new('RGB', (w*4, h*3))
+          for idx, im in enumerate(imgs):
+              grid.paste(im, ((idx%4)*w, (idx//4)*h))
+          grid.save('out/preview_grid.jpg', quality=85)
+          "
+          python scripts/send_telegram.py photo out/preview_grid.jpg "Stage 1 Long-Form Preview Grid. Run Stage 2 workflow if approved!"

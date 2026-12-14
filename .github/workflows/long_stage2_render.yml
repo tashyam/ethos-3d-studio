@@ -1,0 +1,27 @@
+name: Ethos Long - Stage 2 Full Render
+on:
+  workflow_dispatch:
+
+jobs:
+  render_long:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Render & Deliver Full Long Video
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          npm install
+          pip install edge-tts requests
+          python scripts/generate_audio.py
+          mkdir -p out
+          npx remotion render src/index.ts EthosLong out/ethos_long.mp4 --gl=swangle --crf=21
+          python scripts/send_telegram.py video out/ethos_long.mp4 "Ethos Vision Long-Form Video Ready!"

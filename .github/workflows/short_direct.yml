@@ -1,0 +1,47 @@
+name: Ethos Short - Direct Render
+on:
+  push:
+    paths:
+      - 'src/data/script.json'
+  workflow_dispatch:
+
+jobs:
+  build_and_deliver_short:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Dependencies
+        run: |
+          npm install
+          pip install edge-tts pillow numpy requests
+
+      - name: Generate Voice & Word-Sync Table
+        run: python scripts/generate_audio.py
+
+      - name: Render Check Stills & Run Quality Gate
+        run: |
+          mkdir -p out
+          for sec in $(seq 0 4 44); do
+            frame=$((sec * 30))
+            npx remotion still src/index.ts EthosShort "out/check_$(printf '%03d' $sec).jpg" --frame=$frame --scale=0.5 --gl=swangle
+          done
+          python scripts/check_frames.py
+
+      - name: Direct Render 1080x1920 Short MP4
+        run: |
+          npx remotion render src/index.ts EthosShort out/ethos_short.mp4 --gl=swangle --crf=20
+
+      - name: Send Finished Short to Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python scripts/send_telegram.py video out/ethos_short.mp4 "Ethos Vision Short Ready!"
