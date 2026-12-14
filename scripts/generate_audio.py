@@ -6,7 +6,7 @@ import edge_tts
 from gtts import gTTS
 from mutagen.mp3 import MP3
 
-FPS = 24
+FPS = 30
 
 async def try_edge_tts(text: str, mp3_path: str):
     for voice in ["en-US-ChristopherNeural", "en-US-GuyNeural", "en-GB-RyanNeural"]:
