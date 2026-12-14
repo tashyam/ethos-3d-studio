@@ -1,16 +1,17 @@
 import asyncio
 import json
 import os
+import subprocess
 import edge_tts
 from gtts import gTTS
 from mutagen.mp3 import MP3
 
-FPS = 30
+FPS = 24
 
 async def try_edge_tts(text: str, mp3_path: str):
     for voice in ["en-US-ChristopherNeural", "en-US-GuyNeural", "en-GB-RyanNeural"]:
         try:
-            communicate = edge_tts.Communicate(text, voice, rate="+6%", boundary="WordBoundary")
+            communicate = edge_tts.Communicate(text, voice, rate="+8%", boundary="WordBoundary")
             word_events = []
             with open(mp3_path, "wb") as audio_file:
                 async for chunk in communicate.stream():
@@ -31,9 +32,12 @@ async def try_edge_tts(text: str, mp3_path: str):
     return None
 
 def fallback_gtts(text: str, mp3_path: str):
-    print("Using free gTTS fallback...")
+    print("Using free gTTS fallback at 1.18x speed...")
+    raw_path = mp3_path + ".raw.mp3"
     tts = gTTS(text=text, lang="en", slow=False)
-    tts.save(mp3_path)
+    tts.save(raw_path)
+    subprocess.run(["ffmpeg", "-y", "-i", raw_path, "-filter:a", "atempo=1.18", mp3_path], check=True)
+    os.remove(raw_path)
     return []
 
 async def main():
@@ -49,14 +53,14 @@ async def main():
         words = fallback_gtts(full_text, mp3_path)
 
     duration = float(MP3(mp3_path).info.length)
-    total_frames = max(int(duration * FPS) + 15, 300)
+    total_frames = max(int(duration * FPS) + 12, 240)
 
     if not words:
         raw_words = full_text.split()
         total_chars = sum(len(w) + 2 for w in raw_words) or 1
         cur_frame = 0
         for w in raw_words:
-            span = max(3, round(((len(w) + 2) / total_chars) * (duration * FPS)))
+            span = max(2, round(((len(w) + 2) / total_chars) * (duration * FPS)))
             words.append({
                 "word": w,
                 "startFrame": cur_frame,

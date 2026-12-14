@@ -1,4 +1,4 @@
-export const FPS = 30;
+export const FPS = 24;
 export const TOTAL_FRAMES = 1500;
 export const WORD_TIMINGS = [
   { word: "He", startFrame: 0, endFrame: 10 }
