@@ -184,8 +184,6 @@ const CabinInterior3D: React.FC<{
           </group>
         )}
       </group>
-        )}
-      </group>
     </group>
   );
 };
