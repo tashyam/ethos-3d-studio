@@ -15,10 +15,6 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "").strip()
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-YT_CLIENT_ID = os.environ.get("YT_CLIENT_ID", "").strip()
-YT_CLIENT_SECRET = os.environ.get("YT_CLIENT_SECRET", "").strip()
-YT_REFRESH_TOKEN = os.environ.get("YT_REFRESH_TOKEN", "").strip()
-YT_PRIVACY = os.environ.get("YT_PRIVACY", "unlisted").strip() or "unlisted"
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
 CUSTOM_TOPIC = os.environ.get("CUSTOM_TOPIC", "").strip()
@@ -32,11 +28,9 @@ STORY_SEEDS = [
     "Why airplane windows have a tiny pinhole at 35,000 feet and what happens if you plug it with gum",
     "How a teenager tricked a 10-ton bank vault door using nothing but a tiny rubber wedge",
     "Why bridges have jagged metal teeth gaps and what happens when summer heat hits 100 degrees",
-    "How a diver survived 60 hours trapped underwater inside an upside-down sunken tugboat air pocket",
     "Why bullet trains have a 50-foot kingfisher beak nose to stop sonic booms inside tunnels",
     "How one tiny drop of gallium metal turns a solid aluminum padlock into crumbly wet paper",
     "Why high-voltage power lines hang loose in summer and snap tight like guitar strings in winter",
-    "How a cyclist beat an Olympic sprinter by drafting behind a giant custom wind shield",
 ]
 
 
@@ -73,16 +67,17 @@ MANDATORY STORY & RETENTION RULES (THE MOCKED GENIUS 5-ACT ENGINE):
    - STRICTLY NO wrap-up moral, NO summary lesson, NO "Subscribe" callout!
    - Land the sharpest twist in the final 3 seconds, and end with a complete grammatical clause that leads naturally back into Beat 0's opening words!
 6. SPOKEN TEXT PURITY:
-   - ONLY natural spoken English sentences. NEVER include stage directions, sound effects, or action tags like "laugh", "shatter", "gasp", or "boom" tacked onto sentences!
+   - ONLY natural spoken English sentences. NEVER include stage directions, sound effects, or action tags like "laugh", "shatter", "gasp", or "boom".
 7. SCENE & VISUAL METADATA FOR EACH BEAT (5 beats total):
-   - 'scene_type': one of ["airplane_cabin", "lab", "vault", "bridge_outdoor"]
+   - 'scene_type': pick the exact matching set from ["airplane_cabin", "vault", "bridge_outdoor", "tunnel_rail", "lab"]
    - 'camera_mode':
        * Beat 0 MUST be "hook_4beat"
        * Beat 1 MUST be "medium_mockery"
        * Beat 2 MUST be "escalation_chaos"
        * Beat 3 MUST be "cutaway_xray"
        * Beat 4 MUST be "twist_closeup"
-   - 'hud_label': short 2-4 word top status tag (e.g., "35,000 FT ALTITUDE", "8.0 PSI CABIN FORCE", "BLEED HOLE ACTIVE", "OUTER PANE CRACKED")
+   - 'hud_label': short 2-4 word top status tag (e.g., "35,000 FT ALTITUDE", "8.0 PSI CABIN FORCE", "THERMAL EXPANSION", "SONIC BOOM WAVE")
+   - 'cutaway_title': short 2-4 word title for Act 4 cutaway diagram (e.g., "3-PANE BLEED HOLE", "BOLT LOCK MECHANISM", "EXPANSION JOINT GAP", "NOSE CONE AIRFLOW")
    - 'prop_item': one of ["gum", "wedge", "wrench", "none"]
    - 'accent_word': single uppercase word from 'spoken_text' to pop in yellow.
 
@@ -97,6 +92,7 @@ JSON Schema:
       "scene_type": "airplane_cabin",
       "camera_mode": "hook_4beat",
       "hud_label": "35,000 FT ALTITUDE",
+      "cutaway_title": "3-PANE BLEED HOLE",
       "prop_item": "gum",
       "accent_word": "PINHOLE"
     }
@@ -166,12 +162,11 @@ JSON Schema:
             except Exception as e:
                 print(f"  -> Gemini error: {e}")
 
-    raise RuntimeError("Failed to generate script JSON from Groq and Gemini.")
+    raise RuntimeError("Failed to generate script JSON. Make sure GEMINI_API_KEY or GROQ_API_KEY is added in Ethos Vision repo secrets.")
 
 
 def clean_spoken_text(text: str) -> str:
     text = re.sub(r"\[.*?\]|\(.*?\)|\*.*?\*", "", text)
-    # Strip accidental trailing stage-direction words
     text = re.sub(r"\b(laugh|laughs|shatter|gasp|gasps|boom|sigh)\s*[.!?]?$", ".", text, flags=re.IGNORECASE)
     def fix_caps(m):
         w = m.group(0)
@@ -218,9 +213,8 @@ async def synthesize_natural_voice(text: str, out_mp3: Path, is_last: bool = Fal
         from gtts import gTTS
         gTTS(text=text, lang="en", tld="com").save(str(out_mp3))
 
-    # Gentle silence trim that preserves the final consonant cleanly
     trimmed_mp3 = out_mp3.with_suffix(".trim.mp3")
-    pad_filter = ",apad=pad_dur=0.18" if is_last else ""
+    pad_filter = ",apad=pad_dur=0.20" if is_last else ""
     subprocess.run(
         [
             "ffmpeg", "-y", "-i", str(out_mp3),
@@ -242,7 +236,7 @@ async def synthesize_natural_voice(text: str, out_mp3: Path, is_last: bool = Fal
         total_c = max(1, sum(len(w) for w in raw_w))
         cur = 0.0
         for w in raw_w:
-            wd = (dur - (0.18 if is_last else 0.0)) * (len(w) / total_c)
+            wd = (dur - (0.20 if is_last else 0.0)) * (len(w) / total_c)
             words.append({"word": w, "start": cur, "end": cur + wd})
             cur += wd
 
@@ -280,6 +274,7 @@ async def build_master_audio(script_data: dict) -> tuple[Path, list[dict]]:
                 "scene_type": b.get("scene_type", "airplane_cabin"),
                 "camera_mode": b.get("camera_mode", "medium_mockery"),
                 "hud_label": str(b.get("hud_label", "LIVE SIMULATION")).upper()[:24],
+                "cutaway_title": str(b.get("cutaway_title", "INTERNAL MECHANISM")).upper()[:26],
                 "prop_item": b.get("prop_item", "none"),
                 "accent_word": accent,
                 "accent_time": accent_t,
@@ -362,53 +357,90 @@ def get_font(size: int) -> ImageFont.FreeTypeFont:
 
 
 def build_rich_scene(scene_type: str) -> Image.Image:
-    """Renders a detailed 2.5D architectural environment with floor, windows, lighting, and depth."""
+    """Renders a detailed 2.5D architectural set tailored to the story's environment."""
     w, h = 1440, 2560
     bg = Image.new("RGB", (w, h), (18, 28, 52))
     d = ImageDraw.Draw(bg)
 
-    # Cool blue-slate ambient wall gradient
-    for y in range(h):
-        r = y / h
-        c = (int(16 + 22 * r), int(26 + 34 * r), int(48 + 52 * r))
-        d.line([(0, y), (w, y)], fill=c)
+    if scene_type == "bridge_outdoor":
+        for y in range(h):
+            r = y / h
+            d.line([(0, y), (w, y)], fill=(int(18 + 30 * r), int(48 + 75 * r), int(98 + 110 * r)))
+        # Suspension towers & cables
+        for tx in (340, 1100):
+            d.rectangle([tx - 35, 360, tx + 35, 1740], fill=(196, 62, 54), outline=(120, 32, 28), width=6)
+            d.line([(tx, 380), (720, 1450)], fill=(235, 240, 248), width=8)
+            d.line([(tx, 380), (140, 1450)], fill=(235, 240, 248), width=8)
+        # Road deck & interlocking expansion teeth
+        d.rectangle([0, 1680, w, h], fill=(38, 44, 56))
+        for gx in range(560, 880, 40):
+            d.polygon([(gx, 1680), (gx + 20, 1740), (gx + 40, 1680)], fill=(255, 196, 10))
+        warm_xy, warm_col = (980, 520), (255, 200, 90)
 
-    # Curved aircraft fuselage ribs / structural panels
-    for x in range(180, w, 360):
-        d.rectangle([x, 120, x + 28, 1780], fill=(24, 38, 66))
-        d.line([(x + 28, 120), (x + 28, 1780)], fill=(56, 84, 128), width=4)
+    elif scene_type == "vault":
+        for y in range(h):
+            r = y / h
+            d.line([(0, y), (w, y)], fill=(int(18 + 16 * r), int(22 + 20 * r), int(34 + 32 * r)))
+        # Massive circular bank vault door & locking bolts
+        d.ellipse([430, 540, 1190, 1300], fill=(120, 132, 148), outline=(42, 50, 64), width=18)
+        d.ellipse([490, 600, 1130, 1240], fill=(82, 92, 108), outline=(210, 220, 232), width=10)
+        for ang in range(0, 360, 30):
+            rad = math.radians(ang)
+            bx = 810 + int(math.cos(rad) * 340)
+            by = 920 + int(math.sin(rad) * 340)
+            d.ellipse([bx - 18, by - 18, bx + 18, by + 18], fill=(255, 204, 51))
+        d.rectangle([0, 1740, w, h], fill=(18, 22, 32))
+        d.line([(0, 1740), (w, 1740)], fill=(255, 178, 72), width=8)
+        warm_xy, warm_col = (810, 920), (255, 175, 65)
 
-    # Overhead luggage bins
-    d.rounded_rectangle([120, 260, 1320, 500], radius=45, fill=(36, 52, 84), outline=(74, 106, 152), width=8)
-    d.line([(160, 440), (1280, 440)], fill=(255, 196, 88), width=6)
+    elif scene_type == "tunnel_rail":
+        for y in range(h):
+            r = y / h
+            d.line([(0, y), (w, y)], fill=(int(14 + 18 * r), int(20 + 26 * r), int(38 + 44 * r)))
+        # Tunnel arch rings & glowing warning lights
+        for rad in (580, 460, 340):
+            d.arc([720 - rad, 980 - rad, 720 + rad, 980 + rad], start=180, end=360, fill=(52, 74, 112), width=14)
+        for lx in (320, 1120):
+            d.ellipse([lx - 24, 680, lx + 24, 728], fill=(255, 72, 64))
+        d.rectangle([0, 1740, w, h], fill=(22, 28, 42))
+        d.line([(240, 1740), (620, 1360)], fill=(160, 178, 204), width=10)
+        d.line([(1200, 1740), (820, 1360)], fill=(160, 178, 204), width=10)
+        warm_xy, warm_col = (720, 960), (0, 229, 255)
 
-    # Two Detailed Oval Airplane Windows with Stratosphere Sky, Clouds & Bleed Pinhole
-    for wx in (440, 960):
-        # Outer plastic bezel
-        d.rounded_rectangle([wx - 175, 620, wx + 175, 1140], radius=155, fill=(210, 222, 238), outline=(42, 62, 96), width=12)
-        # Deep sky gradient inside window
-        d.rounded_rectangle([wx - 142, 652, wx + 142, 1108], radius=130, fill=(28, 108, 198))
-        d.rounded_rectangle([wx - 142, 880, wx + 142, 1108], radius=110, fill=(92, 168, 238))
-        # Fluffy clouds outside
-        d.ellipse([wx - 110, 960, wx + 30, 1045], fill=(245, 250, 255))
-        d.ellipse([wx - 20, 945, wx + 115, 1035], fill=(235, 244, 255))
-        # Glass reflection highlight
-        d.line([(wx - 90, 720), (wx - 30, 820)], fill=(185, 225, 255), width=10)
-        # The famous tiny Bleed Hole near bottom center of inner pane!
-        d.ellipse([wx - 10, 1045, wx + 10, 1065], fill=(15, 24, 42), outline=(255, 214, 10), width=4)
+    elif scene_type == "lab":
+        for y in range(h):
+            r = y / h
+            d.line([(0, y), (w, y)], fill=(int(14 + 18 * r), int(30 + 36 * r), int(48 + 54 * r)))
+        for x in range(180, w, 320):
+            d.rectangle([x, 140, x + 22, 1740], fill=(22, 46, 72))
+        d.rounded_rectangle([380, 560, 1180, 1340], radius=36, fill=(18, 38, 62), outline=(0, 229, 255), width=10)
+        d.rectangle([0, 1740, w, h], fill=(14, 22, 36))
+        d.line([(0, 1740), (w, 1740)], fill=(0, 229, 255), width=8)
+        warm_xy, warm_col = (840, 920), (0, 229, 255)
 
-    # Cabin Floor & Passenger Seat Silhouettes (grounding characters on a real floor!)
-    d.rectangle([0, 1740, w, h], fill=(16, 22, 36))
-    d.line([(0, 1740), (w, 1740)], fill=(255, 178, 72), width=8)
-    for sx in (220, 1140):
-        d.rounded_rectangle([sx - 90, 1280, sx + 90, 1745], radius=36, fill=(26, 38, 64), outline=(52, 74, 112), width=6)
+    else:  # airplane_cabin default
+        for y in range(h):
+            r = y / h
+            d.line([(0, y), (w, y)], fill=(int(16 + 22 * r), int(26 + 34 * r), int(48 + 52 * r)))
+        for x in range(180, w, 360):
+            d.rectangle([x, 120, x + 28, 1780], fill=(24, 38, 66))
+        d.rounded_rectangle([120, 260, 1320, 500], radius=45, fill=(36, 52, 84), outline=(74, 106, 152), width=8)
+        for wx in (440, 960):
+            d.rounded_rectangle([wx - 175, 620, wx + 175, 1140], radius=155, fill=(210, 222, 238), outline=(42, 62, 96), width=12)
+            d.rounded_rectangle([wx - 142, 652, wx + 142, 1108], radius=130, fill=(28, 108, 198))
+            d.rounded_rectangle([wx - 142, 880, wx + 142, 1108], radius=110, fill=(92, 168, 238))
+            d.ellipse([wx - 110, 960, wx + 30, 1045], fill=(245, 250, 255))
+            d.ellipse([wx - 20, 945, wx + 115, 1035], fill=(235, 244, 255))
+            d.ellipse([wx - 10, 1045, wx + 10, 1065], fill=(15, 24, 42), outline=(255, 214, 10), width=4)
+        d.rectangle([0, 1740, w, h], fill=(16, 22, 36))
+        d.line([(0, 1740), (w, 1740)], fill=(255, 178, 72), width=8)
+        warm_xy, warm_col = (860, 920), (255, 180, 75)
 
-    # Warm amber key light glow from the cabin windows
     glow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     gdraw = ImageDraw.Draw(glow)
     for rad in range(580, 40, -35):
         alpha = int(34 * (1 - rad / 580))
-        gdraw.ellipse([860 - rad, 920 - rad, 860 + rad, 920 + rad], fill=(255, 180, 75, alpha))
+        gdraw.ellipse([warm_xy[0] - rad, warm_xy[1] - rad, warm_xy[0] + rad, warm_xy[1] + rad], fill=(*warm_col, alpha))
     bg = Image.alpha_composite(bg.convert("RGBA"), glow).convert("RGB")
     return bg.filter(ImageFilter.GaussianBlur(radius=1.8))
 
@@ -425,12 +457,6 @@ def draw_bean_character(
     rim_color: tuple[int, int, int] = (255, 185, 75),
     holding_prop: str = "none",
 ):
-    """
-    Renders a grounded Rick's Clips bean-head character anchored at foot_y:
-    - Contact shadow on floor (never floating!)
-    - Both back arm and front connected arm (Shoulder -> Elbow -> Hand)
-    - Neck collar join + warm rim light + 1.2s micro-acting expressions
-    """
     layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
 
@@ -439,7 +465,6 @@ def draw_bean_character(
     head_pop = 1.0 + 0.045 * math.exp(-((t % 1.2) * 10.0))
     squash = math.sin(t * 7.0 + (1.5 if is_antagonist else 0.0)) * 7 * s
 
-    # Ground contact shadow directly under shoes
     d.ellipse(
         [cx - int(95 * s), foot_y - int(14 * s), cx + int(95 * s), foot_y + int(22 * s)],
         fill=(8, 12, 22, 165),
@@ -454,7 +479,7 @@ def draw_bean_character(
     outline = (16, 20, 30)
     lw = max(4, int(7 * s))
 
-    # 1. Back Arm (subtle counter-swing behind torso)
+    # Back Arm
     back_sx = cx - int(36 * s * dir_sign)
     back_sy = torso_cy - int(15 * s)
     back_hx = back_sx - int(42 * s * dir_sign)
@@ -463,7 +488,7 @@ def draw_bean_character(
     hr = int(17 * s)
     d.ellipse([back_hx - hr, back_hy - hr, back_hx + hr, back_hy + hr], fill=skin, outline=outline, width=max(3, int(5 * s)))
 
-    # 2. Legs & Sneakers firmly planted on foot_y
+    # Grounded Legs & Sneakers
     for leg_dx in (-34, 34):
         lx = cx + int(leg_dx * s)
         d.line([(lx, hip_y), (lx, foot_y - int(12 * s))], fill=pants, width=max(12, int(25 * s)))
@@ -477,17 +502,16 @@ def draw_bean_character(
             width=lw,
         )
 
-    # 3. Bean Torso + Collar
+    # Torso & Neck Collar
     torso_box = [cx - int(76 * s), torso_cy - int(48 * s), cx + int(76 * s), hip_y + int(12 * s)]
     d.rounded_rectangle(torso_box, radius=int(62 * s), fill=shirt, outline=outline, width=lw)
     d.arc(
         [torso_box[0] + int(8 * s), torso_box[1] + int(8 * s), torso_box[2] - int(6 * s), torso_box[3] - int(8 * s)],
         start=-75, end=75, fill=(*rim_color, 215), width=max(4, int(9 * s))
     )
-    # Neck join
     d.rectangle([cx - int(22 * s), torso_cy - int(68 * s), cx + int(22 * s), torso_cy - int(36 * s)], fill=skin, outline=outline, width=max(3, int(5 * s)))
 
-    # 4. Bean Head
+    # Head
     hw = int(94 * s * head_pop)
     hh = int(122 * s * head_pop)
     head_cy = torso_cy - int(168 * s)
@@ -501,11 +525,9 @@ def draw_bean_character(
     if not is_antagonist:
         d.chord([cx - hw, head_cy - hh - int(8 * s), cx + hw, head_cy - int(18 * s)], start=185, end=355, fill=(28, 32, 44), outline=outline, width=lw)
     else:
-        # Pilot / Crew Cap
         d.rectangle([cx - hw, head_cy - hh - int(16 * s), cx + hw, head_cy - int(58 * s)], fill=(30, 42, 66), outline=outline, width=lw)
         d.rectangle([cx - hw - int(28 * s), head_cy - int(64 * s), cx + int(28 * s), head_cy - int(48 * s)], fill=(18, 24, 38))
 
-    # 5. Expressive Eyes, Brows & Mouth
     eye_y = head_cy - int(18 * s)
     eye_r = int(22 * s)
     blink = (int(t * 10) % 37 == 0)
@@ -539,7 +561,7 @@ def draw_bean_character(
     else:
         d.arc([cx - int(32 * s), my - int(16 * s), cx + int(34 * s), my + int(20 * s)], start=10, end=165, fill=outline, width=lw)
 
-    # 6. Front Connected Arm (Shoulder -> Elbow -> Hand)
+    # Front Connected Arm (Shoulder -> Elbow -> Hand)
     shoulder_x = cx + int(24 * s * dir_sign)
     shoulder_y = torso_cy - int(12 * s)
     rad = math.radians(arm_angle_deg)
@@ -561,6 +583,8 @@ def draw_bean_character(
             [(hand_x + int(8 * s), hand_y + int(12 * s)), (hand_x + int(48 * s), hand_y + int(12 * s)), (hand_x + int(48 * s), hand_y - int(14 * s))],
             fill=(255, 193, 7), outline=outline
         )
+    elif holding_prop == "wrench":
+        d.line([(hand_x + int(8 * s), hand_y), (hand_x + int(52 * s), hand_y - int(22 * s))], fill=(180, 196, 214), width=max(6, int(10 * s)))
 
     canvas.alpha_composite(layer)
 
@@ -569,6 +593,7 @@ def draw_overlays_and_cutaway(
     canvas: Image.Image,
     mode: str,
     hud_label: str,
+    cutaway_title: str,
     t: float,
     font_hud: ImageFont.FreeTypeFont,
     font_small: ImageFont.FreeTypeFont,
@@ -577,7 +602,6 @@ def draw_overlays_and_cutaway(
     d = ImageDraw.Draw(layer)
 
     if mode == "escalation_chaos":
-        # Visual frost / spiderweb crack overlay on the window area during escalation!
         cx, cy = 730, 620
         for ang_deg in range(0, 360, 45):
             rad = math.radians(ang_deg)
@@ -588,32 +612,28 @@ def draw_overlays_and_cutaway(
             d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=(210, 245, 255, 175), width=4)
 
     elif mode == "cutaway_xray":
-        # Crisp 3-Pane Engineering Cross-Section Diagram ("You see...")
         panel = [110, 360, 970, 1180]
         d.rounded_rectangle(panel, radius=42, fill=(12, 22, 42, 242), outline=(0, 229, 255, 255), width=8)
-        d.text((540, 425), "3-PANE PRESSURE EQUALIZER", font=font_hud, fill=(0, 229, 255), anchor="mm")
+        d.text((540, 425), cutaway_title, font=font_hud, fill=(0, 229, 255), anchor="mm")
 
-        panes = [
-            ("OUTER PANE", (255, 167, 38, 220)),
-            ("MIDDLE + HOLE", (66, 165, 245, 210)),
-            ("INNER PANE", (102, 187, 106, 210)),
+        layers_info = [
+            ("LAYER 1", (255, 167, 38, 220)),
+            ("CORE CHANNEL", (66, 165, 245, 210)),
+            ("INNER SEAL", (102, 187, 106, 210)),
         ]
-        for i, (label, col) in enumerate(panes):
+        for i, (label, col) in enumerate(layers_info):
             px = 260 + i * 240
             d.rounded_rectangle([px, 530, px + 44, 1020], radius=14, fill=col, outline=(255, 255, 255, 240), width=5)
             d.text((px + 22, 1065), label, font=font_small, fill=(220, 235, 255), anchor="mm")
             if i == 1:
-                # Open gap for bleed hole
                 d.rectangle([px - 4, 765, px + 48, 805], fill=(12, 22, 42, 255))
 
-        # Animated pressure equalization arrows flowing through the bleed hole
         for p in range(6):
             prog = ((t * 1.3 + p * 0.16) % 1.0)
             ax = int(860 - prog * 640)
             ay = 785 + int(math.sin(prog * math.pi * 2) * 14)
             d.ellipse([ax - 12, ay - 12, ax + 12, ay + 12], fill=(255, 235, 59, 250))
 
-    # Top Safe-Zone HUD Banner
     d.rounded_rectangle([140, 110, 940, 205], radius=34, fill=(15, 23, 42, 235), outline=(255, 214, 10, 255), width=6)
     d.text((540, 158), hud_label, font=font_hud, fill=(255, 230, 64), anchor="mm")
 
@@ -624,7 +644,7 @@ def render_ricks_clips_video(timeline: list[dict], audio_path: Path, output_mp4:
     total_dur = timeline[-1]["end"]
     total_frames = int(math.ceil(total_dur * FPS))
 
-    scene_bg = build_rich_scene("airplane_cabin")
+    scene_cache = {b["scene_type"]: build_rich_scene(b["scene_type"]) for b in timeline}
 
     font_hud = get_font(42)
     font_small = get_font(26)
@@ -695,6 +715,7 @@ def render_ricks_clips_video(timeline: list[dict], audio_path: Path, output_mp4:
         else:
             cam_zoom, pan_x, pan_y = 1.28 + 0.08 * b_prog, 210, 270
 
+        scene_bg = scene_cache[beat["scene_type"]]
         zw, zh = int(scene_bg.width * cam_zoom), int(scene_bg.height * cam_zoom)
         bg_scaled = scene_bg.resize((zw, zh), Image.Resampling.BILINEAR)
         cx_crop = max(0, min(zw - WIDTH, pan_x + drift_x))
@@ -704,22 +725,21 @@ def render_ricks_clips_video(timeline: list[dict], audio_path: Path, output_mp4:
         expr_idx = int(t / 1.2) % len(expressions)
         cur_expr = "shock" if (t >= beat["accent_time"] and t <= beat["accent_time"] + 1.1) else expressions[expr_idx]
 
-        # Grounded floor line at y = 1485 (above the caption safe zone)
         floor_y = 1485
 
         if mode == "cutaway_xray":
-            draw_overlays_and_cutaway(frame, "cutaway_xray", beat["hud_label"], t, font_hud, font_small)
+            draw_overlays_and_cutaway(frame, "cutaway_xray", beat["hud_label"], beat["cutaway_title"], t, font_hud, font_small)
             draw_bean_character(frame, 220, floor_y + 110, 0.85, t, cur_expr, -42.0, holding_prop="none")
         elif mode == "medium_mockery":
-            draw_overlays_and_cutaway(frame, "normal", beat["hud_label"], t, font_hud, font_small)
+            draw_overlays_and_cutaway(frame, "normal", beat["hud_label"], beat["cutaway_title"], t, font_hud, font_small)
             draw_bean_character(frame, 310, floor_y, 1.15, t, "squint", -15.0, holding_prop=beat["prop_item"])
             draw_bean_character(frame, 770, floor_y, 1.15, t, "grin", -45.0, is_antagonist=True, holding_prop="none")
         elif mode == "twist_closeup":
-            draw_overlays_and_cutaway(frame, "normal", beat["hud_label"], t, font_hud, font_small)
+            draw_overlays_and_cutaway(frame, "normal", beat["hud_label"], beat["cutaway_title"], t, font_hud, font_small)
             draw_bean_character(frame, 480, floor_y + 60, 1.38, t, "shock", -55.0, holding_prop="none")
         else:
             arm_ang = -36.0 + math.sin(t * 5.0) * 12.0
-            draw_overlays_and_cutaway(frame, mode, beat["hud_label"], t, font_hud, font_small)
+            draw_overlays_and_cutaway(frame, mode, beat["hud_label"], beat["cutaway_title"], t, font_hud, font_small)
             draw_bean_character(frame, 380, floor_y, 1.18, t, cur_expr, arm_ang, holding_prop=beat["prop_item"])
 
         draw = ImageDraw.Draw(frame)
@@ -760,68 +780,30 @@ def render_ricks_clips_video(timeline: list[dict], audio_path: Path, output_mp4:
     print(f"Exported {still_counter} verification stills + full MP4 successfully.")
 
 
-def upload_to_youtube(video_path: Path, script_data: dict) -> str | None:
-    if not (YT_CLIENT_ID and YT_CLIENT_SECRET and YT_REFRESH_TOKEN):
-        print("YouTube credentials missing; skipping upload.")
-        return None
-    try:
-        from google.oauth2.credentials import Credentials
-        from google.auth.transport.requests import Request
-        from googleapiclient.discovery import build
-        from googleapiclient.http import MediaFileUpload
-
-        creds = Credentials(
-            token=None,
-            refresh_token=YT_REFRESH_TOKEN,
-            token_uri="https://oauth2.googleapis.com/token",
-            client_id=YT_CLIENT_ID,
-            client_secret=YT_CLIENT_SECRET,
-            scopes=["https://www.googleapis.com/auth/youtube.upload"],
-        )
-        creds.refresh(Request())
-        youtube = build("youtube", "v3", credentials=creds)
-
-        title = script_data.get("title", "Hidden Engineering Secret #Shorts").strip()
-        if "#shorts" not in title.lower():
-            title = f"{title[:88]} #Shorts"
-        desc = f"{script_data.get('description', '')}\n\n#Shorts #Animation #Science #Engineering"
-
-        media = MediaFileUpload(str(video_path), mimetype="video/mp4", chunksize=-1, resumable=True)
-        req = youtube.videos().insert(
-            part="snippet,status",
-            body={
-                "snippet": {"title": title[:100], "description": desc[:4900], "categoryId": "27"},
-                "status": {"privacyStatus": YT_PRIVACY, "selfDeclaredMadeForKids": False},
-            },
-            media_body=media,
-        )
-        resp = None
-        while resp is None:
-            _, resp = req.next_chunk()
-        yt_url = f"https://youtube.com/shorts/{resp.get('id')}"
-        print(f"✅ Uploaded to YouTube Shorts: {yt_url}")
-        return yt_url
-    except Exception as e:
-        print(f"⚠️ YouTube upload failed: {e}")
-        return None
-
-
-def send_to_telegram(video_path: Path, script_data: dict, status_lines: list[str]):
+def send_to_telegram(video_path: Path, script_data: dict):
     if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
+        print("Telegram credentials missing; video saved locally at:", video_path)
         return
-    status_block = "\n".join(status_lines) if status_lines else "Rendered & sent to Telegram"
+
     caption = (
         f"🎬 *Ethos Vision — Rick's Clips 2.5D Short*\n\n"
-        f"{status_block}\n\n"
-        f"*Title:* `{script_data['title']}`"
+        f"*Title:* `{script_data['title']}`\n\n"
+        f"*Description:*\n`{script_data['description']}`"
     )[:1024]
+
     with open(video_path, "rb") as vf:
         requests.post(
             f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendVideo",
-            data={"chat_id": TELEGRAM_CHAT_ID, "caption": caption, "parse_mode": "Markdown", "supports_streaming": True},
+            data={
+                "chat_id": TELEGRAM_CHAT_ID,
+                "caption": caption,
+                "parse_mode": "Markdown",
+                "supports_streaming": True,
+            },
             files={"video": (video_path.name, vf, "video/mp4")},
             timeout=120,
         ).raise_for_status()
+    print("✅ Delivered video & metadata to Telegram!")
 
 
 def main():
@@ -838,12 +820,7 @@ def main():
     render_ricks_clips_video(timeline, audio_path, output_mp4)
     print(f"Rendered: {output_mp4} ({output_mp4.stat().st_size / (1024*1024):.2f} MB)")
 
-    status_lines = []
-    yt_url = upload_to_youtube(output_mp4, script_data)
-    if yt_url:
-        status_lines.append(f"▶️ YouTube: {yt_url}")
-
-    send_to_telegram(output_mp4, script_data, status_lines)
+    send_to_telegram(output_mp4, script_data)
 
 
 if __name__ == "__main__":

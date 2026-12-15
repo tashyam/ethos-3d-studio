@@ -7,15 +7,11 @@ on:
         description: 'Custom engineering/curiosity story (leave blank for random)'
         required: false
         default: ''
-      privacy:
-        description: 'YouTube privacy (unlisted, public, private)'
-        required: false
-        default: 'unlisted'
 
 jobs:
   render-ethos-short:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
 
     steps:
       - name: Checkout Repository
@@ -34,16 +30,12 @@ jobs:
       - name: Install Python Dependencies
         run: |
           pip install --upgrade pip
-          pip install requests edge-tts gTTS pillow numpy google-api-python-client google-auth google-auth-oauthlib
+          pip install requests edge-tts gTTS pillow numpy
 
-      - name: Render 2.5D Short & Publish
+      - name: Render 2.5D Short & Send to Telegram
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
-          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
-          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-          YT_PRIVACY: ${{ github.event.inputs.privacy || 'unlisted' }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           CUSTOM_TOPIC: ${{ github.event.inputs.topic }}
