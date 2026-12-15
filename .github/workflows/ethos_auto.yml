@@ -22,15 +22,15 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install FFmpeg & Fonts
+      - name: Install FFmpeg, Cairo & Fonts
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          sudo apt-get install -y ffmpeg libcairo2-dev fonts-dejavu-core
 
       - name: Install Python Dependencies
         run: |
           pip install --upgrade pip
-          pip install requests edge-tts gTTS pillow numpy
+          pip install requests edge-tts gTTS pillow numpy cairosvg
 
       - name: Render 2.5D Short & Send to Telegram
         env:

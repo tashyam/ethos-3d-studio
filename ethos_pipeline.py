@@ -1,5 +1,4 @@
 import asyncio
-import base64
 import io
 import json
 import math
@@ -7,15 +6,14 @@ import os
 import random
 import re
 import subprocess
-import time
-import urllib.parse
 import wave
 from pathlib import Path
 
+import cairosvg
 import edge_tts
 import numpy as np
 import requests
-from PIL import Image, ImageDraw, ImageEnhance, ImageFont
+from PIL import Image, ImageDraw, ImageFont
 
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "").strip()
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -36,79 +34,27 @@ STORY_SEEDS = [
 ]
 
 
-def parse_json_clean(raw_text: str) -> dict | None:
-    cleaned = re.sub(r"<think>.*?</think>", "", raw_text, flags=re.DOTALL).strip()
-    cleaned = re.sub(r"^```(?:json)?|```$", "", cleaned, flags=re.MULTILINE).strip()
-    match = re.search(r"\{.*\}", cleaned, flags=re.DOTALL)
-    if not match:
-        return None
-    blob = re.sub(r",\s*([}\]])", r"\1", match.group(0))
-    data = json.loads(blob)
-    beats = data.get("beats", [])
-    if len(beats) < 5:
-        return None
-    return data
-
-
-def generate_story_plan(topic: str) -> dict:
-    system_prompt = """You are a viral YouTube Shorts director and animator specializing in cohesive 2.5D stylized cartoon explainers (30-35 seconds total, 100% understandable on MUTE).
-
-Output STRICT valid JSON only. No markdown fences, no commentary.
-
-MANDATORY 5-ACT VISUAL STORY STRUCTURE:
-- Beat 0 (Act 1 — Hook, ~4.5s): Protagonist Rick (a young engineer in a red jacket with expressive cartoon eyes) attaches/tests a wild solution on the hero machine. NO dates, NO years, NO "Did you know".
-- Beat 1 (Act 2 — Mockery, ~6.5s): A skeptical chief engineer in a dark uniform points and laughs right at Rick's invention.
-- Beat 2 (Act 3 — Escalation, ~7.5s): High-stakes test begins at full speed/pressure (e.g., bullet train hurtling toward a dark mountain tunnel entrance) with dramatic tension, WITHOUT explaining the physics yet.
-- Beat 3 (Act 4 — "You see..." Cutaway, ~10s): Starts with exact words "You see," and explains the hidden engineering mechanism in 2 crisp sentences.
-- Beat 4 (Act 5 — Payoff Twist, ~6s): Visual payoff showing the mechanism succeeding/failing in a complete sentence ending with a period. NO wrap-up moral, NO "Subscribe".
-
-CRITICAL VISUAL PROMPT RULES (EVERY BEAT MUST DEPICT ITS EXACT ACTION):
-- Each beat (0..4) MUST have a rich, detailed 'visual_prompt' describing the ENTIRE vertical 9:16 2.5D animated frame (characters, facial expressions, poses, AND the exact machine/environment of that beat):
-  * Beat 0: Show Rick in a red jacket gluing/attaching the prop onto the actual machine (e.g. a sleek white bullet train nose at a station).
-  * Beat 1: Show the chief engineer in a dark cap laughing while pointing at Rick and the machine.
-  * Beat 2: Show the sleek bullet train speeding at 300 km/h straight toward a giant dark stone mountain tunnel entrance with rushing wind.
-  * Beat 3: Show a glowing cyan 2.5D engineering X-ray cutaway diagram of the tapered kingfisher-beak nose cone slicing smoothly through blue air waves inside a tunnel.
-  * Beat 4: Show the bullet train emerging smoothly out of the mountain tunnel into golden sunset light while the chief engineer watches in wide-eyed shock.
-- NEVER use trademarked studio/channel names (no Pixar, Disney, DreamWorks, Rick's Clips) and NEVER ask for text/words inside the image!
-
-JSON Schema:
-{
-  "title": "Catchy 55-char curiosity title #Shorts",
-  "description": "2-line engaging description with #Shorts #Animation #Engineering",
-  "beats": [
-    {
-      "act": 1,
-      "spoken_text": "...",
-      "visual_prompt": "2.5D stylized 3D-shaded cartoon animation frame of...",
-      "hud_label": "BEAK NOSE TEST",
-      "camera_motion": "zoom_in",
-      "accent_word": "BEAK"
-    }
-  ]
-}"""
-
-    user_msg = f"Create a 5-beat cohesive 2.5D animated Short (~33s total, vivid scene-matched visual_prompt for every single beat, zero hyphens/em-dashes) about: {topic}"
-
+def call_llm_text(system_prompt: str, user_msg: str, json_mode: bool = True) -> str:
     if GEMINI_API_KEY:
         for g_model in ["gemini-2.5-flash", "gemini-2.0-flash"]:
             try:
-                print(f"[Stage 1 — Story & Scene Plan via {g_model}]")
                 g_url = f"https://generativelanguage.googleapis.com/v1beta/models/{g_model}:generateContent?key={GEMINI_API_KEY}"
+                gen_cfg = {"temperature": 0.65}
+                if json_mode:
+                    gen_cfg["responseMimeType"] = "application/json"
                 resp = requests.post(
                     g_url,
                     json={
                         "contents": [{"parts": [{"text": f"{system_prompt}\n\n{user_msg}"}]}],
-                        "generationConfig": {"temperature": 0.65, "responseMimeType": "application/json"},
+                        "generationConfig": gen_cfg,
                     },
-                    timeout=45,
+                    timeout=60,
                 )
                 if resp.status_code == 200:
-                    txt = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
-                    parsed = parse_json_clean(txt)
-                    if parsed:
-                        return parsed
+                    return resp.json()["candidates"][0]["content"]["parts"][0]["text"]
+                print(f"  [{g_model} HTTP {resp.status_code}]: {resp.text[:140]}")
             except Exception as e:
-                print(f"  -> Gemini warning: {e}")
+                print(f"  [{g_model} err]: {e}")
 
     if GROQ_API_KEY:
         headers = {"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"}
@@ -131,18 +77,114 @@ JSON Schema:
                                 {"role": "user", "content": user_msg},
                             ],
                             "temperature": 0.65,
-                            "max_tokens": 3000,
+                            "max_tokens": 4096,
                         },
-                        timeout=45,
+                        timeout=60,
                     )
                     if resp.status_code == 200:
-                        parsed = parse_json_clean(resp.json()["choices"][0]["message"]["content"])
-                        if parsed:
-                            return parsed
+                        return resp.json()["choices"][0]["message"]["content"]
         except Exception as e:
-            print(f"  -> Groq fallback error: {e}")
+            print(f"  [Groq err]: {e}")
 
-    raise RuntimeError("Stage 1 failed: Could not generate story plan. Check GEMINI_API_KEY in repo secrets.")
+    raise RuntimeError("No text LLM response available. Verify GEMINI_API_KEY in Ethos Vision repo secrets.")
+
+
+def parse_json_clean(raw_text: str) -> dict | None:
+    cleaned = re.sub(r"<think>.*?</think>", "", raw_text, flags=re.DOTALL).strip()
+    cleaned = re.sub(r"^```(?:json)?|```$", "", cleaned, flags=re.MULTILINE).strip()
+    match = re.search(r"\{.*\}", cleaned, flags=re.DOTALL)
+    if not match:
+        return None
+    blob = re.sub(r",\s*([}\]])", r"\1", match.group(0))
+    data = json.loads(blob)
+    if len(data.get("beats", [])) < 5:
+        return None
+    return data
+
+
+def generate_story_plan(topic: str) -> dict:
+    system_prompt = """You are a viral YouTube Shorts director and animator specializing in 2.5D stylized cartoon explainers (30-35 seconds total, 100% understandable on MUTE).
+
+Output STRICT valid JSON only. No markdown fences, no commentary.
+
+MANDATORY 5-ACT VISUAL STORY STRUCTURE:
+- Beat 0 (Act 1 — Hook, ~4.5s): Protagonist Rick (a young engineer in a red jacket with expressive big cartoon eyes) attaches/tests a wild solution on the hero machine. NO dates, NO years, NO "Did you know".
+- Beat 1 (Act 2 — Mockery, ~6.5s): A skeptical chief engineer in a dark uniform points and laughs right at Rick's invention.
+- Beat 2 (Act 3 — Escalation, ~7.5s): High-stakes test begins at full speed/pressure (e.g., bullet train hurtling toward a dark mountain tunnel entrance) with dramatic tension, WITHOUT explaining the physics yet.
+- Beat 3 (Act 4 — "You see..." Cutaway, ~10s): Starts with exact words "You see," and explains the hidden engineering mechanism in 2 crisp sentences.
+- Beat 4 (Act 5 — Payoff Twist, ~6s): Visual payoff showing the mechanism succeeding/failing in a complete sentence ending with a period. NO wrap-up moral, NO "Subscribe".
+
+VISUAL SCENE DESCRIPTION FOR EACH BEAT:
+- Write a vivid, concrete 'scene_spec' for each beat (0..4) specifying the exact background, lighting, character poses/expressions, and hero machinery/cutaway geometry to draw in SVG (no text inside the artwork).
+
+JSON Schema:
+{
+  "title": "Catchy 55-char curiosity title #Shorts",
+  "description": "2-line engaging description with #Shorts #Animation #Engineering",
+  "beats": [
+    {
+      "act": 1,
+      "spoken_text": "...",
+      "scene_spec": "Detailed 2.5D vector scene description...",
+      "hud_label": "BEAK NOSE TEST",
+      "accent_word": "BEAK"
+    }
+  ]
+}"""
+
+    print("[Stage 1 — Generating 5-Act Script & Visual Scene Plan]")
+    raw = call_llm_text(
+        system_prompt,
+        f"Create a 5-beat 2.5D animated Short (~33s total, vivid scene_spec per beat, zero hyphens/em-dashes) about: {topic}",
+        json_mode=True,
+    )
+    plan = parse_json_clean(raw)
+    if not plan:
+        raise RuntimeError("Failed to parse 5-beat story plan JSON.")
+    return plan
+
+
+def generate_beat_svg_scene(beat_idx: int, beat: dict, story_title: str) -> Image.Image:
+    """Uses Gemini 2.5 Flash to author a rich, multi-layered 1080x1920 2.5D SVG illustration for each beat."""
+    svg_system = """You are an expert 2.5D vector illustrator and SVG motion designer creating keyframes for a viral vertical (1080x1920) animated explainer Short.
+
+Output ONLY valid, self-contained <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" width="1080" height="1920">...</svg> code. No markdown fences, no commentary.
+
+VISUAL ART RULES (MAKE IT LOOK LIKE A HIGH-END 2.5D ANIMATED FILM):
+1. Use rich <defs> with <linearGradient>, <radialGradient>, and soft drop-shadow/glow effects so every object has 2.5D volume, cool slate-blue shadows (#0f172a, #1e293b), and warm amber/cyan rim highlights (#fbbf24, #38bdf8).
+2. Keep the main visual action centered between y=240 and y=1450 (leave y=0..220 clear for the top HUD badge and y=1480..1920 dark/clean for bottom captions).
+3. Draw detailed, recognizable objects & expressive bean-head characters (rounded pill heads, large white cartoon eyes with pupils and eyebrows, expressive mouths, connected sleeves/arms, grounded shoes with floor shadows)—NEVER stick lines!
+4. Strictly NO <text> elements inside the SVG (captions and HUD labels are rendered separately)."""
+
+    user_msg = (
+        f"Story: {story_title}\n"
+        f"Act {beat_idx + 1}/5 | Narration: \"{beat['spoken_text']}\"\n"
+        f"Scene Direction: {beat['scene_spec']}\n"
+        "Generate the complete 1080x1920 2.5D SVG illustration depicting this exact moment clearly so a viewer on mute understands it immediately."
+    )
+
+    for attempt in range(2):
+        try:
+            raw_svg = call_llm_text(svg_system, user_msg, json_mode=False)
+            raw_svg = re.sub(r"^```(?:svg|xml)?|```$", "", raw_svg, flags=re.MULTILINE).strip()
+            match = re.search(r"<svg[\s\S]*?</svg>", raw_svg, flags=re.IGNORECASE)
+            if match:
+                svg_code = match.group(0)
+                # Strip any stray <text> tags just in case
+                svg_code = re.sub(r"<text[\s\S]*?</text>", "", svg_code, flags=re.IGNORECASE)
+                png_bytes = cairosvg.svg2png(bytestring=svg_code.encode("utf-8"), output_width=1440, output_height=2560)
+                img = Image.open(io.BytesIO(png_bytes)).convert("RGB")
+                return img
+        except Exception as e:
+            print(f"  [SVG render retry {attempt+1} for Beat {beat_idx+1}]: {e}")
+
+    # Clean fallback gradient backdrop if SVG parsing fails
+    fallback = Image.new("RGB", (1440, 2560), (18, 28, 48))
+    d = ImageDraw.Draw(fallback)
+    for y in range(2560):
+        r = y / 2560
+        d.line([(0, y), (1440, y)], fill=(int(18 + 20 * r), int(28 + 32 * r), int(48 + 46 * r)))
+    return fallback
 
 
 def clean_spoken_text(text: str) -> str:
@@ -256,9 +298,8 @@ async def stage2_build_audio(plan: dict) -> tuple[Path, list[dict]]:
                 "idx": idx,
                 "act": idx + 1,
                 "spoken_text": b["spoken_text"],
-                "visual_prompt": b.get("visual_prompt", "2.5D stylized cartoon engineering scene"),
+                "scene_spec": b.get("scene_spec", ""),
                 "hud_label": str(b.get("hud_label", f"ACT {idx+1}")).upper()[:24],
-                "camera_motion": b.get("camera_motion", "zoom_in"),
                 "accent_word": accent,
                 "accent_time": accent_t,
                 "start": cursor,
@@ -328,148 +369,6 @@ async def stage2_build_audio(plan: dict) -> tuple[Path, list[dict]]:
     return final_m4a, timeline
 
 
-def sanitize_prompt(p: str) -> str:
-    p = re.sub(r"(?i)\b(pixar|disney|dreamworks|rick'?s\s*clips|meets)\b", "", p)
-    p = re.sub(r"[-–—]+", " ", p)
-    return re.sub(r"\s+", " ", p).strip()
-
-
-def is_valid_image(raw_bytes: bytes) -> bool:
-    if not raw_bytes or len(raw_bytes) < 12000:
-        return False
-    try:
-        im = Image.open(io.BytesIO(raw_bytes))
-        im.verify()
-        return True
-    except Exception:
-        return False
-
-
-def fetch_scene_frame(prompt: str, slot_idx: int) -> bytes:
-    """Rotates across Pollinations Flux, Gemini Flash Image, Imagen 3, and Pollinations Turbo so all 5 scenes generate uniquely."""
-    clean_p = sanitize_prompt(prompt)
-    full_p = (
-        f"{clean_p}, cohesive 2.5D stylized 3D-shaded cartoon animation keyframe, "
-        "expressive cartoon characters with big white eyes, cinematic cool blue shadows and warm amber rim lighting, "
-        "vertical 9:16 composition, strictly NO text, NO letters, NO captions, NO watermark"
-    )
-    short_p = f"{clean_p[:110]}, 2.5D stylized cartoon animation scene, dramatic lighting, vertical 9:16, no text"
-
-    def try_gemini(p_txt: str) -> bytes | None:
-        if not GEMINI_API_KEY:
-            return None
-        try:
-            g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key={GEMINI_API_KEY}"
-            resp = requests.post(
-                g_url,
-                json={
-                    "contents": [{"parts": [{"text": f"Generate a vertical 9:16 2.5D cartoon animation frame: {p_txt}"}]}],
-                    "generationConfig": {"responseModalities": ["IMAGE"]},
-                },
-                timeout=55,
-            )
-            if resp.status_code == 200:
-                for cand in resp.json().get("candidates", []):
-                    for part in cand.get("content", {}).get("parts", []):
-                        inline = part.get("inlineData", {})
-                        if inline.get("data"):
-                            decoded = base64.b64decode(inline["data"])
-                            if is_valid_image(decoded):
-                                return decoded
-            else:
-                print(f"    [Gemini Flash Image HTTP {resp.status_code}]")
-        except Exception as e:
-            print(f"    [Gemini Flash Image err]: {e}")
-        return None
-
-    def try_imagen(p_txt: str) -> bytes | None:
-        if not GEMINI_API_KEY:
-            return None
-        try:
-            im_url = f"https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key={GEMINI_API_KEY}"
-            resp = requests.post(
-                im_url,
-                json={"instances": [{"prompt": p_txt}], "parameters": {"sampleCount": 1, "aspectRatio": "9:16"}},
-                timeout=55,
-            )
-            if resp.status_code == 200:
-                preds = resp.json().get("predictions", [])
-                if preds and preds[0].get("bytesBase64Encoded"):
-                    decoded = base64.b64decode(preds[0]["bytesBase64Encoded"])
-                    if is_valid_image(decoded):
-                        return decoded
-        except Exception:
-            pass
-        return None
-
-    def try_poll(model_name: str, p_txt: str) -> bytes | None:
-        encoded = urllib.parse.quote(p_txt)
-        seed = random.randint(1000, 9999999)
-        url = f"https://image.pollinations.ai/prompt/{encoded}?width=768&height=1365&seed={seed}&nologo=true&enhance=false&model={model_name}"
-        try:
-            resp = requests.get(url, timeout=70)
-            if resp.status_code == 200 and is_valid_image(resp.content):
-                time.sleep(2.5)
-                return resp.content
-        except Exception:
-            pass
-        time.sleep(2.5)
-        return None
-
-    providers = [
-        ("Pollinations-Flux", lambda p: try_poll("flux", p)),
-        ("Gemini-Flash-Image", try_gemini),
-        ("Pollinations-Turbo", lambda p: try_poll("turbo", p)),
-        ("Gemini-Imagen3", try_imagen),
-    ]
-    rotated = [providers[(slot_idx + i) % len(providers)] for i in range(len(providers))]
-
-    for p_txt in (full_p, short_p):
-        for name, fn in rotated:
-            res = fn(p_txt)
-            if res:
-                print(f"    -> Generated via {name}")
-                return res
-
-    raise RuntimeError(f"All image providers failed for scene {slot_idx + 1}: {clean_p[:60]}")
-
-
-def stage3_generate_all_5_scenes(timeline: list[dict]) -> list[Image.Image]:
-    print("[Stage 3 — Generating 5 Distinct Scene-Matched 2.5D Keyframes]")
-    w, h = 1440, 2560
-    scenes = []
-
-    for idx, entry in enumerate(timeline):
-        print(f"  Generating Scene {idx+1}/5: {entry['visual_prompt'][:75]}...")
-        raw = fetch_scene_frame(entry["visual_prompt"], slot_idx=idx)
-        img = Image.open(io.BytesIO(raw)).convert("RGB")
-        # Crop top/bottom 5% to strip any edge artifact
-        img = img.crop((0, int(img.height * 0.05), img.width, int(img.height * 0.95)))
-
-        target_ratio = w / h
-        src_ratio = img.width / max(1, img.height)
-        if src_ratio > target_ratio:
-            nw = int(img.height * target_ratio)
-            left = (img.width - nw) // 2
-            img = img.crop((left, 0, left + nw, img.height))
-        else:
-            nh = int(img.width / target_ratio)
-            top = (img.height - nh) // 2
-            img = img.crop((0, top, img.width, top + nh))
-
-        img = img.resize((w, h), Image.Resampling.LANCZOS)
-        # Subtle bottom gradient so white/yellow captions always read clearly
-        overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-        od = ImageDraw.Draw(overlay)
-        for y in range(h - 560, h):
-            alpha = int(165 * ((y - (h - 560)) / 560))
-            od.line([(0, y), (w, y)], fill=(8, 12, 22, alpha))
-        img = Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
-        scenes.append(img)
-
-    return scenes
-
-
 def get_font(size: int) -> ImageFont.FreeTypeFont:
     for p in [
         "fonts/Bangers-Regular.ttf",
@@ -536,7 +435,6 @@ def stage4_render_animated_video(
         b_dur = max(0.1, beat["end"] - beat["start"])
         b_prog = (t - beat["start"]) / b_dur
 
-        # Distinct camera choreography per act (Hook 4-beat zoom -> Pan -> Speed Shake -> Cutaway Sweep -> Exit Zoom-Out)
         drift_x = int(math.sin(t * 2.4) * 14)
         drift_y = int(math.cos(t * 1.9) * 10)
         pan_shift_x = 0
@@ -554,7 +452,6 @@ def stage4_render_animated_video(
             cam_zoom = 1.10 + 0.06 * b_prog
             pan_shift_x = int(-55 + 110 * b_prog)
         elif b_idx == 2:
-            # High-speed escalation with subtle vibration shake
             cam_zoom = 1.12 + 0.16 * b_prog
             drift_x += int(math.sin(t * 36.0) * 10)
             drift_y += int(math.cos(t * 32.0) * 8)
@@ -570,7 +467,6 @@ def stage4_render_animated_video(
         cy_crop = max(0, min(zh - HEIGHT, (zh - HEIGHT) // 2 + drift_y))
         frame = bg_scaled.crop((cx_crop, cy_crop, cx_crop + WIDTH, cy_crop + HEIGHT)).convert("RGBA")
 
-        # Dynamic animated speed lines / glowing airflow sweep during Beat 2 & Beat 3
         if b_idx in (2, 3):
             ov = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
             od = ImageDraw.Draw(ov)
@@ -580,7 +476,6 @@ def stage4_render_animated_video(
                     sx = ((int(t * 1400) + s_i * 190) % (WIDTH + 300)) - 250
                     od.line([(sx, sy), (sx + 210, sy)], fill=(0, 229, 255, 135), width=6)
             else:
-                # Glowing airflow pulses sweeping across the cutaway diagram
                 for p_i in range(6):
                     prog = ((t * 1.15 + p_i * 0.16) % 1.0)
                     ax = int(120 + prog * 840)
@@ -590,11 +485,9 @@ def stage4_render_animated_video(
 
         draw = ImageDraw.Draw(frame)
 
-        # Top HUD Pill
         draw.rounded_rectangle([140, 110, 940, 205], radius=34, fill=(15, 23, 42, 230), outline=(255, 214, 10, 255), width=6)
         draw.text((540, 158), beat["hud_label"], font=font_hud, fill=(255, 230, 64), anchor="mm")
 
-        # Safe-Zone Single-Word Captions (100% hyphen/dash free)
         active_w = None
         for w in beat["words"]:
             if w["start"] <= t <= w["end"] + 0.04:
@@ -638,7 +531,7 @@ def send_to_telegram(video_path: Path, plan: dict):
         return
 
     caption = (
-        f"🎬 *Ethos Vision — Cohesive 2.5D Animated Short*\n\n"
+        f"🎬 *Ethos Vision — 2.5D Vector Animated Short*\n\n"
         f"*Title:* `{plan['title']}`\n\n"
         f"*Description:*\n`{plan['description']}`"
     )[:1024]
@@ -655,12 +548,12 @@ def send_to_telegram(video_path: Path, plan: dict):
             files={"video": (video_path.name, vf, "video/mp4")},
             timeout=120,
         ).raise_for_status()
-    print("✅ Delivered cohesive 2.5D video & metadata to Telegram!")
+    print("✅ Delivered 2.5D SVG-rendered video & metadata to Telegram!")
 
 
 def main():
     topic = CUSTOM_TOPIC if CUSTOM_TOPIC else random.choice(STORY_SEEDS)
-    print(f"=== Ethos Vision Cohesive 2.5D Pipeline | Story: {topic} ===")
+    print(f"=== Ethos Vision 2.5D SVG Pipeline | Story: {topic} ===")
 
     plan = generate_story_plan(topic)
     print(f"Stage 1 ready: {plan['title']}")
@@ -668,7 +561,11 @@ def main():
     audio_path, timeline = asyncio.run(stage2_build_audio(plan))
     print(f"Stage 2 audio locked ({timeline[-1]['end']:.1f}s)")
 
-    scenes = stage3_generate_all_5_scenes(timeline)
+    print("[Stage 3 — Authoring & Rendering 5 Custom 2.5D SVG Scenes via Gemini]")
+    scenes = []
+    for idx, entry in enumerate(timeline):
+        print(f"  Rendering SVG Scene {idx+1}/5...")
+        scenes.append(generate_beat_svg_scene(idx, entry, plan["title"]))
 
     output_mp4 = WORK_DIR / "final_short.mp4"
     stage4_render_animated_video(scenes, timeline, audio_path, output_mp4)
