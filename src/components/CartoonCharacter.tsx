@@ -111,12 +111,15 @@ export const CartoonCharacter: React.FC<Props> = ({
         </>
       )}
 
-      {/* Far-side arm (visible in shock/wave without blocking face) */}
+      {/* Ground contact shadow so character never floats */}
+      <ellipse cx="148" cy="776" rx="115" ry="18" fill="rgba(15, 23, 42, 0.45)" />
+
+      {/* Far-side connected arm anchored cleanly inside left shoulder */}
       {(isShocked || pose === 'waveViewer') && (
-        <g transform="translate(62, 315)">
-          <path d="M 0 0 Q -50 45 -68 -12" fill="none" stroke="#0f172a" strokeWidth="32" strokeLinecap="round" />
-          <path d="M 0 0 Q -50 45 -68 -12" fill="none" stroke={jacketColor} strokeWidth="18" strokeLinecap="round" />
-          <circle cx="-68" cy="-12" r="22" fill={skinColor} stroke="#0f172a" strokeWidth="6" />
+        <g transform="translate(76, 305)">
+          <path d="M 0 0 Q -38 55 -48 18" fill="none" stroke="#0f172a" strokeWidth="32" strokeLinecap="round" />
+          <path d="M 0 0 Q -38 55 -48 18" fill="none" stroke={jacketColor} strokeWidth="18" strokeLinecap="round" />
+          <circle cx="-48" cy="18" r="20" fill={skinColor} stroke="#0f172a" strokeWidth="6" />
         </g>
       )}
 

@@ -11,7 +11,7 @@ FPS = 30
 async def try_edge_tts(text: str, mp3_path: str):
     for voice in ["en-US-ChristopherNeural", "en-US-GuyNeural", "en-GB-RyanNeural"]:
         try:
-            communicate = edge_tts.Communicate(text, voice, rate="+6%", boundary="WordBoundary")
+            communicate = edge_tts.Communicate(text, voice, rate="+0%", boundary="WordBoundary")
             word_events = []
             with open(mp3_path, "wb") as audio_file:
                 async for chunk in communicate.stream():
@@ -56,7 +56,7 @@ async def main():
         words = fallback_gtts(full_text, mp3_path)
 
     duration = float(MP3(mp3_path).info.length)
-    total_frames = max(int(duration * FPS) + 18, 300)
+    total_frames = max(int((duration + 0.35) * FPS), 300)
 
     if not words:
         raw_words = full_text.split()

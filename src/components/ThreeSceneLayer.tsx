@@ -154,19 +154,25 @@ const CabinInterior3D: React.FC<{
         )}
 
         {showWarning && (
-          <group position={[0, 0.15, 0.1]} scale={[1 + Math.sin(frame * 0.25) * 0.07, 1 + Math.sin(frame * 0.25) * 0.07, 1]}>
-            <mesh>
-              <circleGeometry args={[0.35, 3]} />
-              <meshBasicMaterial color="#ef4444" />
+          <group position={[0, 0, 0.095]}>
+            {/* Fogged condensation mist + realistic moisture droplets forming on inner window pane */}
+            <mesh position={[0, -0.05, 0]}>
+              <planeGeometry args={[0.96, 1.44]} />
+              <meshBasicMaterial color="#e0f2fe" transparent opacity={0.34} />
             </mesh>
-            <mesh position={[0, 0.03, 0.01]}>
-              <planeGeometry args={[0.06, 0.21]} />
-              <meshBasicMaterial color="#ffffff" />
-            </mesh>
-            <mesh position={[0, -0.14, 0.01]}>
-              <circleGeometry args={[0.04, 12]} />
-              <meshBasicMaterial color="#ffffff" />
-            </mesh>
+            {[
+              [-0.28, 0.36, 0.048], [0.24, 0.42, 0.042], [-0.12, 0.12, 0.055],
+              [0.31, 0.06, 0.046], [-0.32, -0.22, 0.052], [0.16, -0.28, 0.044],
+              [-0.06, -0.44, 0.038], [0.28, -0.52, 0.050], [-0.24, 0.54, 0.040],
+            ].map(([dx, dy, dr], idx) => (
+              <mesh
+                key={idx}
+                position={[dx, dy - ((frame * 0.004 + idx * 0.07) % 0.14), 0.01]}
+              >
+                <sphereGeometry args={[dr, 14, 14]} />
+                <meshStandardMaterial color="#bae6fd" roughness={0.15} metalness={0.1} transparent opacity={0.85} />
+              </mesh>
+            ))}
           </group>
         )}
       </group>
@@ -218,7 +224,7 @@ const Airliner3D: React.FC = () => {
         </mesh>
       ))}
 
-      <mesh position={[-1.25, 0.55, 0]} rotation={[0, 0, 0.42]}>
+      <mesh position={[-1.32, 0.56, 0.02]} rotation={[0, 0, 0.38]}>
         <boxGeometry args={[0.48, 0.85, 0.06]} />
         <meshStandardMaterial color="#ef4444" />
       </mesh>
