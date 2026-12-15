@@ -15,7 +15,7 @@ from pathlib import Path
 import edge_tts
 import numpy as np
 import requests
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageEnhance, ImageFont
 
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "").strip()
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -50,54 +50,49 @@ def parse_json_clean(raw_text: str) -> dict | None:
     return data
 
 
-# ==============================================================================
-# STAGE 1: SCRIPT & VISUAL SURROUNDING BLUEPRINT
-# ==============================================================================
-def stage1_generate_blueprint(topic: str) -> dict:
-    system_prompt = """You are a viral YouTube Shorts showrunner and visual director specializing in 2.5D animated explainers (32-36 seconds total, 100% understandable even on MUTE).
+def generate_story_plan(topic: str) -> dict:
+    system_prompt = """You are a viral YouTube Shorts director and animator specializing in cohesive 2.5D stylized cartoon explainers (30-35 seconds total, 100% understandable on MUTE).
 
 Output STRICT valid JSON only. No markdown fences, no commentary.
 
-STAGE 1 TASK — DESIGN THE SCRIPT + EXACT SURROUNDINGS & USABLE PROPS:
-1. Write a tight 5-act 'Mocked Genius' script (~34s total):
-   - Beat 0 (Hook, ~4.5s): Protagonist Rick attaches/tests a wild solution on the hero machine. NO dates, NO years, NO "Did you know".
-   - Beat 1 (Mockery, ~6.5s): A skeptical engineer/guard points and laughs at Rick.
-   - Beat 2 (Escalation, ~7.5s): High-stakes test begins (entering tunnel / high altitude / vault alarm) with dramatic tension, WITHOUT explaining the physics yet.
-   - Beat 3 ("You see..." Cutaway, ~10s): Starts with exact words "You see," and explains the hidden physics/engineering mechanism in 2 crisp sentences.
-   - Beat 4 (Payoff Twist, ~6s): Visual payoff showing the mechanism succeeding/failing in a complete sentence ending with a period. NO wrap-up moral, NO "Subscribe".
-2. For EACH beat (0..4), design:
-   - 'surrounding_prompt': Vivid 2.5D animated background scene description specifically depicting THAT beat's physical surrounding and hero machine (e.g. Beat 0: "bright Japanese train platform with a sleek white bullet train nose cone and yellow safety line, 2.5D stylized animation background, warm sunlight and cool blue shadows, open lower foreground space, NO people, NO characters, NO text"; Beat 2: "dramatic dark mountain tunnel entrance with rushing wind streaks and glowing blue speed lines, 2.5D stylized animation background, NO people, NO text"; Beat 4: "bullet train gliding out of a sunlit mountain tunnel into a golden sunset valley, 2.5D stylized animation background, NO people, NO text"). NEVER use brand names like Pixar or Disney!
-   - 'usable_prop_prompt': A single isolated foreground object/prop on a pure solid #FFFFFF white background that Rick uses or reacts to in that beat (e.g. "glued metallic kingfisher beak nose attachment isolated on pure solid #FFFFFF white background, 2.5D stylized illustration, NO text", or "yellow rubber door wedge isolated on pure solid #FFFFFF white background, NO text").
-   - 'character_action': One of ["reaching_attach", "mocked_squint", "bracing_shock", "explaining_point", "celebrating_grin"]
-   - 'hud_label': 2-3 word status badge (e.g., "BEAK NOSE TEST", "ENGINEER LAUGHS", "TUNNEL SHOCKWAVE", "AIRFLOW X-RAY", "SILENT EXIT")
-   - 'accent_word': single uppercase word from 'spoken_text' to highlight in yellow.
-3. Also include 'cutaway_prompt' & 'cutaway_title' for Beat 3's internal engineering cross-section diagram (NO text inside the diagram image).
+MANDATORY 5-ACT VISUAL STORY STRUCTURE:
+- Beat 0 (Act 1 — Hook, ~4.5s): Protagonist Rick (a young engineer in a red jacket with expressive cartoon eyes) attaches/tests a wild solution on the hero machine. NO dates, NO years, NO "Did you know".
+- Beat 1 (Act 2 — Mockery, ~6.5s): A skeptical chief engineer in a dark uniform points and laughs right at Rick's invention.
+- Beat 2 (Act 3 — Escalation, ~7.5s): High-stakes test begins at full speed/pressure (e.g., bullet train hurtling toward a dark mountain tunnel entrance) with dramatic tension, WITHOUT explaining the physics yet.
+- Beat 3 (Act 4 — "You see..." Cutaway, ~10s): Starts with exact words "You see," and explains the hidden engineering mechanism in 2 crisp sentences.
+- Beat 4 (Act 5 — Payoff Twist, ~6s): Visual payoff showing the mechanism succeeding/failing in a complete sentence ending with a period. NO wrap-up moral, NO "Subscribe".
+
+CRITICAL VISUAL PROMPT RULES (EVERY BEAT MUST DEPICT ITS EXACT ACTION):
+- Each beat (0..4) MUST have a rich, detailed 'visual_prompt' describing the ENTIRE vertical 9:16 2.5D animated frame (characters, facial expressions, poses, AND the exact machine/environment of that beat):
+  * Beat 0: Show Rick in a red jacket gluing/attaching the prop onto the actual machine (e.g. a sleek white bullet train nose at a station).
+  * Beat 1: Show the chief engineer in a dark cap laughing while pointing at Rick and the machine.
+  * Beat 2: Show the sleek bullet train speeding at 300 km/h straight toward a giant dark stone mountain tunnel entrance with rushing wind.
+  * Beat 3: Show a glowing cyan 2.5D engineering X-ray cutaway diagram of the tapered kingfisher-beak nose cone slicing smoothly through blue air waves inside a tunnel.
+  * Beat 4: Show the bullet train emerging smoothly out of the mountain tunnel into golden sunset light while the chief engineer watches in wide-eyed shock.
+- NEVER use trademarked studio/channel names (no Pixar, Disney, DreamWorks, Rick's Clips) and NEVER ask for text/words inside the image!
 
 JSON Schema:
 {
   "title": "Catchy 55-char curiosity title #Shorts",
   "description": "2-line engaging description with #Shorts #Animation #Engineering",
-  "cutaway_title": "AIRFLOW CROSS-SECTION",
-  "cutaway_prompt": "clean glowing cyan 2.5D engineering cross-section diagram of...",
   "beats": [
     {
       "act": 1,
       "spoken_text": "...",
-      "surrounding_prompt": "...",
-      "usable_prop_prompt": "...",
-      "character_action": "reaching_attach",
+      "visual_prompt": "2.5D stylized 3D-shaded cartoon animation frame of...",
       "hud_label": "BEAK NOSE TEST",
+      "camera_motion": "zoom_in",
       "accent_word": "BEAK"
     }
   ]
 }"""
 
-    user_msg = f"Create a complete 5-beat script + distinct surrounding_prompt + usable_prop_prompt for each beat about: {topic}"
+    user_msg = f"Create a 5-beat cohesive 2.5D animated Short (~33s total, vivid scene-matched visual_prompt for every single beat, zero hyphens/em-dashes) about: {topic}"
 
     if GEMINI_API_KEY:
         for g_model in ["gemini-2.5-flash", "gemini-2.0-flash"]:
             try:
-                print(f"[Stage 1 — Script & Blueprint via {g_model}]")
+                print(f"[Stage 1 — Story & Scene Plan via {g_model}]")
                 g_url = f"https://generativelanguage.googleapis.com/v1beta/models/{g_model}:generateContent?key={GEMINI_API_KEY}"
                 resp = requests.post(
                     g_url,
@@ -147,12 +142,9 @@ JSON Schema:
         except Exception as e:
             print(f"  -> Groq fallback error: {e}")
 
-    raise RuntimeError("Stage 1 failed: Could not generate script blueprint. Verify GEMINI_API_KEY in repo secrets.")
+    raise RuntimeError("Stage 1 failed: Could not generate story plan. Check GEMINI_API_KEY in repo secrets.")
 
 
-# ==============================================================================
-# STAGE 2: AUDIO SYNTHESIS & EXACT TIMESTAMP LOCKING
-# ==============================================================================
 def clean_spoken_text(text: str) -> str:
     text = re.sub(r"\[.*?\]|\(.*?\)|\*.*?\*", "", text)
     text = text.replace("—", " ").replace("–", " ").replace("--", " ").replace("-", " ")
@@ -190,7 +182,7 @@ async def synthesize_voice_clip(text: str, out_mp3: Path, is_last: bool = False)
                 elif chunk["type"] == "WordBoundary":
                     st = chunk["offset"] / 10_000_000.0
                     du = chunk["duration"] / 10_000_000.0
-                    clean_tok = re.sub(r"[^\w']", "", chunk["text"])
+                    clean_tok = re.sub(r"[^A-Za-z0-9']", "", chunk["text"])
                     if clean_tok:
                         words.append({"word": clean_tok, "start": st, "end": st + max(0.10, du)})
             if len(audio_chunks) > 1000:
@@ -224,7 +216,7 @@ async def synthesize_voice_clip(text: str, out_mp3: Path, is_last: bool = False)
     ]).decode().strip())
 
     if not words:
-        raw_w = [re.sub(r"[^\w']", "", w) for w in text.split()]
+        raw_w = [re.sub(r"[^A-Za-z0-9']", "", w) for w in text.split()]
         raw_w = [w for w in raw_w if w]
         total_c = max(1, sum(len(w) for w in raw_w))
         cur = 0.0
@@ -236,11 +228,9 @@ async def synthesize_voice_clip(text: str, out_mp3: Path, is_last: bool = False)
     return dur, words
 
 
-async def stage2_build_audio_and_timeline(blueprint: dict) -> tuple[Path, list[dict]]:
-    print("[Stage 2 — Synthesizing Master Audio & Locking Beat Timestamps]")
-    beats = blueprint["beats"][:5]
-    cutaway_title = str(blueprint.get("cutaway_title", "INTERNAL CROSS-SECTION")).upper()[:24]
-
+async def stage2_build_audio(plan: dict) -> tuple[Path, list[dict]]:
+    print("[Stage 2 — Synthesizing Natural 1.00x Voiceover & Locking Beat Timestamps]")
+    beats = plan["beats"][:5]
     concat_file = WORK_DIR / "concat.txt"
     timeline = []
     sfx_events = []
@@ -252,14 +242,13 @@ async def stage2_build_audio_and_timeline(blueprint: dict) -> tuple[Path, list[d
             dur, words = await synthesize_voice_clip(b["spoken_text"], mp3_path, is_last=(idx == len(beats) - 1))
             f.write(f"file '{mp3_path.resolve()}'\n")
 
-            accent = re.sub(r"[^\w]", "", str(b.get("accent_word", ""))).upper()
+            accent = re.sub(r"[^A-Za-z0-9]", "", str(b.get("accent_word", ""))).upper()
             accent_t = cursor + dur * 0.45
             found_accent = False
             for w in words:
                 w["start"] += cursor
                 w["end"] += cursor
-                cw = w["word"].upper()
-                if cw == accent and not found_accent:
+                if w["word"].upper() == accent and not found_accent:
                     accent_t = w["start"]
                     found_accent = True
 
@@ -267,20 +256,17 @@ async def stage2_build_audio_and_timeline(blueprint: dict) -> tuple[Path, list[d
                 "idx": idx,
                 "act": idx + 1,
                 "spoken_text": b["spoken_text"],
-                "surrounding_prompt": b.get("surrounding_prompt", "2.5D stylized engineering lab"),
-                "usable_prop_prompt": b.get("usable_prop_prompt", "glowing scientific gauge on pure #FFFFFF white background"),
-                "character_action": b.get("character_action", "explaining_point"),
-                "cutaway_title": cutaway_title,
+                "visual_prompt": b.get("visual_prompt", "2.5D stylized cartoon engineering scene"),
                 "hud_label": str(b.get("hud_label", f"ACT {idx+1}")).upper()[:24],
+                "camera_motion": b.get("camera_motion", "zoom_in"),
                 "accent_word": accent,
                 "accent_time": accent_t,
                 "start": cursor,
                 "end": cursor + dur,
-                "duration": dur,
                 "words": words,
             }
             timeline.append(entry)
-            print(f"  -> Beat {idx+1} locked: {cursor:.2f}s -> {cursor+dur:.2f}s ({dur:.2f}s) | Action={entry['character_action']}")
+            print(f"  -> Beat {idx+1}: {cursor:.2f}s -> {cursor+dur:.2f}s ({dur:.2f}s)")
             if idx > 0:
                 sfx_events.append(("whoosh", cursor))
             sfx_events.append(("pop", accent_t))
@@ -342,9 +328,6 @@ async def stage2_build_audio_and_timeline(blueprint: dict) -> tuple[Path, list[d
     return final_m4a, timeline
 
 
-# ==============================================================================
-# STAGE 3: SURROUNDINGS, USABLE PROPS & LIGHTING ANALYSIS
-# ==============================================================================
 def sanitize_prompt(p: str) -> str:
     p = re.sub(r"(?i)\b(pixar|disney|dreamworks|rick'?s\s*clips|meets)\b", "", p)
     p = re.sub(r"[-–—]+", " ", p)
@@ -362,16 +345,29 @@ def is_valid_image(raw_bytes: bytes) -> bool:
         return False
 
 
-def fetch_ai_image(prompt: str, aspect: str = "9:16") -> bytes | None:
+def fetch_scene_frame(prompt: str, slot_idx: int) -> bytes:
+    """Rotates across Pollinations Flux, Gemini Flash Image, Imagen 3, and Pollinations Turbo so all 5 scenes generate uniquely."""
     clean_p = sanitize_prompt(prompt)
-    if GEMINI_API_KEY:
+    full_p = (
+        f"{clean_p}, cohesive 2.5D stylized 3D-shaded cartoon animation keyframe, "
+        "expressive cartoon characters with big white eyes, cinematic cool blue shadows and warm amber rim lighting, "
+        "vertical 9:16 composition, strictly NO text, NO letters, NO captions, NO watermark"
+    )
+    short_p = f"{clean_p[:110]}, 2.5D stylized cartoon animation scene, dramatic lighting, vertical 9:16, no text"
+
+    def try_gemini(p_txt: str) -> bytes | None:
+        if not GEMINI_API_KEY:
+            return None
         try:
             g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key={GEMINI_API_KEY}"
-            body = {
-                "contents": [{"parts": [{"text": f"Generate a {aspect} stylized 2.5D illustration: {clean_p}"}]}],
-                "generationConfig": {"responseModalities": ["IMAGE"]},
-            }
-            resp = requests.post(g_url, json=body, timeout=55)
+            resp = requests.post(
+                g_url,
+                json={
+                    "contents": [{"parts": [{"text": f"Generate a vertical 9:16 2.5D cartoon animation frame: {p_txt}"}]}],
+                    "generationConfig": {"responseModalities": ["IMAGE"]},
+                },
+                timeout=55,
+            )
             if resp.status_code == 200:
                 for cand in resp.json().get("candidates", []):
                     for part in cand.get("content", {}).get("parts", []):
@@ -379,16 +375,21 @@ def fetch_ai_image(prompt: str, aspect: str = "9:16") -> bytes | None:
                         if inline.get("data"):
                             decoded = base64.b64decode(inline["data"])
                             if is_valid_image(decoded):
-                                time.sleep(2.5)
                                 return decoded
+            else:
+                print(f"    [Gemini Flash Image HTTP {resp.status_code}]")
         except Exception as e:
-            print(f"  [Gemini Image warning]: {e}")
+            print(f"    [Gemini Flash Image err]: {e}")
+        return None
 
+    def try_imagen(p_txt: str) -> bytes | None:
+        if not GEMINI_API_KEY:
+            return None
         try:
             im_url = f"https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key={GEMINI_API_KEY}"
             resp = requests.post(
                 im_url,
-                json={"instances": [{"prompt": clean_p}], "parameters": {"sampleCount": 1, "aspectRatio": aspect}},
+                json={"instances": [{"prompt": p_txt}], "parameters": {"sampleCount": 1, "aspectRatio": "9:16"}},
                 timeout=55,
             )
             if resp.status_code == 200:
@@ -396,143 +397,79 @@ def fetch_ai_image(prompt: str, aspect: str = "9:16") -> bytes | None:
                 if preds and preds[0].get("bytesBase64Encoded"):
                     decoded = base64.b64decode(preds[0]["bytesBase64Encoded"])
                     if is_valid_image(decoded):
-                        time.sleep(2.5)
                         return decoded
-        except Exception as e:
-            print(f"  [Imagen 3 warning]: {e}")
+        except Exception:
+            pass
+        return None
 
-    w, h = (768, 768) if aspect == "1:1" else (720, 1280)
-    encoded = urllib.parse.quote(clean_p)
-    for model in ("flux", "turbo"):
+    def try_poll(model_name: str, p_txt: str) -> bytes | None:
+        encoded = urllib.parse.quote(p_txt)
         seed = random.randint(1000, 9999999)
-        url = f"https://image.pollinations.ai/prompt/{encoded}?width={w}&height={h}&seed={seed}&nologo=true&model={model}"
+        url = f"https://image.pollinations.ai/prompt/{encoded}?width=768&height=1365&seed={seed}&nologo=true&enhance=false&model={model_name}"
         try:
-            resp = requests.get(url, timeout=65)
+            resp = requests.get(url, timeout=70)
             if resp.status_code == 200 and is_valid_image(resp.content):
                 time.sleep(2.5)
                 return resp.content
         except Exception:
             pass
-    return None
+        time.sleep(2.5)
+        return None
+
+    providers = [
+        ("Pollinations-Flux", lambda p: try_poll("flux", p)),
+        ("Gemini-Flash-Image", try_gemini),
+        ("Pollinations-Turbo", lambda p: try_poll("turbo", p)),
+        ("Gemini-Imagen3", try_imagen),
+    ]
+    rotated = [providers[(slot_idx + i) % len(providers)] for i in range(len(providers))]
+
+    for p_txt in (full_p, short_p):
+        for name, fn in rotated:
+            res = fn(p_txt)
+            if res:
+                print(f"    -> Generated via {name}")
+                return res
+
+    raise RuntimeError(f"All image providers failed for scene {slot_idx + 1}: {clean_p[:60]}")
 
 
-def extract_white_bg_prop(raw_bytes: bytes, target_size: int = 340) -> Image.Image:
-    """Removes solid white background from a usable prop image using corner color distance."""
-    img = Image.open(io.BytesIO(raw_bytes)).convert("RGBA")
-    img = img.crop((int(img.width * 0.05), int(img.height * 0.05), int(img.width * 0.95), int(img.height * 0.95)))
-    arr = np.array(img, dtype=np.float32)
-    corners = np.array([arr[4, 4, :3], arr[4, -5, :3], arr[-5, 4, :3], arr[-5, -5, :3]])
-    bg_ref = np.median(corners, axis=0)
-    dist = np.sqrt(np.sum((arr[:, :, :3] - bg_ref) ** 2, axis=2))
-    alpha = np.clip((dist - 24.0) * 7.0, 0, 255).astype(np.uint8)
-    arr[:, :, 3] = alpha
-    cutout = Image.fromarray(arr.astype(np.uint8), mode="RGBA")
-    bbox = cutout.getbbox()
-    if bbox:
-        cutout = cutout.crop(bbox)
-    scale = target_size / max(1, max(cutout.width, cutout.height))
-    return cutout.resize((max(60, int(cutout.width * scale)), max(60, int(cutout.height * scale))), Image.Resampling.LANCZOS)
-
-
-def sample_rim_light(surrounding: Image.Image) -> tuple[int, int, int]:
-    """Samples the warmest bright highlight color from the surrounding so characters match its lighting."""
-    small = surrounding.resize((64, 64)).convert("RGB")
-    pixels = np.array(small).reshape(-1, 3)
-    brightness = pixels.sum(axis=1)
-    bright_px = pixels[brightness > np.percentile(brightness, 85)]
-    if len(bright_px) == 0:
-        return (255, 195, 85)
-    mean_c = np.clip(bright_px.mean(axis=0) * 1.15, 90, 255).astype(int)
-    return (int(mean_c[0]), int(mean_c[1]), int(mean_c[2]))
-
-
-def stage3_generate_surroundings_and_elements(blueprint: dict, timeline: list[dict]) -> tuple[list[dict], Image.Image]:
-    print("[Stage 3 — Generating Surroundings, Usable Props & Lighting Profiles]")
-    scene_assets = []
+def stage3_generate_all_5_scenes(timeline: list[dict]) -> list[Image.Image]:
+    print("[Stage 3 — Generating 5 Distinct Scene-Matched 2.5D Keyframes]")
     w, h = 1440, 2560
+    scenes = []
 
     for idx, entry in enumerate(timeline):
-        s_prompt = (
-            f"{entry['surrounding_prompt']}, crisp 2.5D animated film background set, "
-            "rich depth and atmospheric lighting, clean lower foreground floor, strictly NO people, NO characters, NO text"
-        )
-        raw_bg = fetch_ai_image(s_prompt, aspect="9:16")
+        print(f"  Generating Scene {idx+1}/5: {entry['visual_prompt'][:75]}...")
+        raw = fetch_scene_frame(entry["visual_prompt"], slot_idx=idx)
+        img = Image.open(io.BytesIO(raw)).convert("RGB")
+        # Crop top/bottom 5% to strip any edge artifact
+        img = img.crop((0, int(img.height * 0.05), img.width, int(img.height * 0.95)))
 
-        if raw_bg:
-            bg = Image.open(io.BytesIO(raw_bg)).convert("RGB")
-            bg = bg.crop((0, int(bg.height * 0.06), bg.width, int(bg.height * 0.94)))
-            target_ratio = w / h
-            src_ratio = bg.width / max(1, bg.height)
-            if src_ratio > target_ratio:
-                nw = int(bg.height * target_ratio)
-                left = (bg.width - nw) // 2
-                bg = bg.crop((left, 0, left + nw, bg.height))
-            else:
-                nh = int(bg.width / target_ratio)
-                top = (bg.height - nh) // 2
-                bg = bg.crop((0, top, bg.width, top + nh))
-            bg = bg.resize((w, h), Image.Resampling.LANCZOS)
-        elif scene_assets:
-            # Varied camera crop + color shift if an intermediate call hits rate limit
-            bg = ImageEnhance.Color(scene_assets[-1]["surrounding"].transpose(Image.Transpose.FLIP_LEFT_RIGHT)).enhance(1.18)
+        target_ratio = w / h
+        src_ratio = img.width / max(1, img.height)
+        if src_ratio > target_ratio:
+            nw = int(img.height * target_ratio)
+            left = (img.width - nw) // 2
+            img = img.crop((left, 0, left + nw, img.height))
         else:
-            # Clean architectural fallback if image APIs are unavailable
-            bg = Image.new("RGB", (w, h), (22, 34, 58))
-            dd = ImageDraw.Draw(bg)
-            for y in range(h):
-                r = y / h
-                dd.line([(0, y), (w, y)], fill=(int(20 + 25 * r), int(34 + 38 * r), int(62 + 54 * r)))
-            dd.rectangle([0, 1820, w, h], fill=(16, 22, 36))
-            dd.line([(0, 1820), (w, 1820)], fill=(255, 185, 75), width=8)
+            nh = int(img.width / target_ratio)
+            top = (img.height - nh) // 2
+            img = img.crop((0, top, img.width, top + nh))
 
-        # Ground shadow gradient along floor so characters sit naturally in the surrounding
+        img = img.resize((w, h), Image.Resampling.LANCZOS)
+        # Subtle bottom gradient so white/yellow captions always read clearly
         overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         od = ImageDraw.Draw(overlay)
-        for y in range(h - 680, h):
-            alpha = int(155 * ((y - (h - 680)) / 680))
-            od.line([(0, y), (w, y)], fill=(10, 14, 24, alpha))
-        bg = Image.alpha_composite(bg.convert("RGBA"), overlay).convert("RGB")
+        for y in range(h - 560, h):
+            alpha = int(165 * ((y - (h - 560)) / 560))
+            od.line([(0, y), (w, y)], fill=(8, 12, 22, alpha))
+        img = Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
+        scenes.append(img)
 
-        rim_col = sample_rim_light(bg)
-
-        # Generate usable foreground prop cutout for Beats 0, 2, 4
-        prop_cutout = None
-        if idx in (0, 2, 4):
-            p_prompt = f"{entry['usable_prop_prompt']}, 2.5D stylized illustration isolated on pure solid #FFFFFF white background, NO text, NO watermark"
-            raw_prop = fetch_ai_image(p_prompt, aspect="1:1")
-            if raw_prop:
-                prop_cutout = extract_white_bg_prop(raw_prop, target_size=330)
-
-        scene_assets.append({
-            "surrounding": bg,
-            "prop_cutout": prop_cutout,
-            "rim_color": rim_col,
-        })
-        print(f"  -> Surrounding {idx+1}/5 ready | RimLight={rim_col} | PropCutout={'Yes' if prop_cutout else 'No'}")
-
-    # Generate Beat 3 internal engineering cutaway diagram
-    cut_prompt = (
-        f"{blueprint.get('cutaway_prompt', 'clean glowing cyan 2.5D engineering cross-section cutaway diagram')}, "
-        "crisp technical illustration on dark navy background, strictly NO text, NO letters, NO numbers"
-    )
-    raw_cut = fetch_ai_image(cut_prompt, aspect="1:1")
-    if raw_cut:
-        cutaway_img = Image.open(io.BytesIO(raw_cut)).convert("RGB")
-        cutaway_img = cutaway_img.crop((0, int(cutaway_img.height * 0.06), cutaway_img.width, int(cutaway_img.height * 0.94)))
-        cutaway_img = cutaway_img.resize((820, 620), Image.Resampling.LANCZOS)
-    else:
-        cutaway_img = Image.new("RGB", (820, 620), (14, 28, 52))
-        dd = ImageDraw.Draw(cutaway_img)
-        for gx in range(40, 820, 60):
-            dd.line([(gx, 0), (gx, 620)], fill=(22, 46, 78), width=2)
-        dd.polygon([(160, 310), (660, 150), (660, 470)], fill=(235, 245, 255), outline=(0, 229, 255))
-
-    return scene_assets, cutaway_img
+    return scenes
 
 
-# ==============================================================================
-# STAGE 4: LIGHTING-MATCHED COMPOSITING & RENDERING
-# ==============================================================================
 def get_font(size: int) -> ImageFont.FreeTypeFont:
     for p in [
         "fonts/Bangers-Regular.ttf",
@@ -544,154 +481,19 @@ def get_font(size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.load_default()
 
 
-def draw_bean_character(
-    canvas: Image.Image,
-    cx: int,
-    foot_y: int,
-    scale: float,
-    t: float,
-    expression: str,
-    arm_angle_deg: float,
-    is_antagonist: bool = False,
-    rim_color: tuple[int, int, int] = (255, 190, 80),
-):
-    layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer)
-
-    s = scale
-    dir_sign = -1 if is_antagonist else 1
-    head_pop = 1.0 + 0.045 * math.exp(-((t % 1.2) * 10.0))
-    squash = math.sin(t * 7.0 + (1.5 if is_antagonist else 0.0)) * 7 * s
-
-    d.ellipse(
-        [cx - int(95 * s), foot_y - int(14 * s), cx + int(95 * s), foot_y + int(22 * s)],
-        fill=(8, 12, 22, 185),
-    )
-
-    hip_y = foot_y - int(165 * s)
-    torso_cy = hip_y - int(125 * s) + int(squash)
-
-    skin = (244, 225, 206) if not is_antagonist else (228, 206, 192)
-    shirt = (232, 66, 60) if not is_antagonist else (44, 62, 88)
-    pants = (26, 34, 50)
-    outline = (16, 20, 30)
-    lw = max(4, int(7 * s))
-
-    # Back Arm
-    back_sx = cx - int(36 * s * dir_sign)
-    back_sy = torso_cy - int(15 * s)
-    back_hx = back_sx - int(38 * s * dir_sign)
-    back_hy = back_sy + int(105 * s + math.cos(t * 5.0) * 12 * s)
-    d.line([(back_sx, back_sy), (back_hx, back_hy)], fill=shirt, width=max(10, int(22 * s)))
-    hr = int(17 * s)
-    d.ellipse([back_hx - hr, back_hy - hr, back_hx + hr, back_hy + hr], fill=skin, outline=outline, width=max(3, int(5 * s)))
-
-    # Grounded Legs & Sneakers
-    for leg_dx in (-34, 34):
-        lx = cx + int(leg_dx * s)
-        d.line([(lx, hip_y), (lx, foot_y - int(12 * s))], fill=pants, width=max(12, int(25 * s)))
-        shoe_x1 = lx - int(20 * s) if dir_sign == 1 else lx - int(44 * s)
-        shoe_x2 = lx + int(44 * s) if dir_sign == 1 else lx + int(20 * s)
-        d.rounded_rectangle(
-            [shoe_x1, foot_y - int(24 * s), shoe_x2, foot_y + int(8 * s)],
-            radius=int(12 * s),
-            fill=(245, 245, 245),
-            outline=outline,
-            width=lw,
-        )
-
-    # Torso & Neck
-    torso_box = [cx - int(76 * s), torso_cy - int(48 * s), cx + int(76 * s), hip_y + int(12 * s)]
-    d.rounded_rectangle(torso_box, radius=int(62 * s), fill=shirt, outline=outline, width=lw)
-    d.arc(
-        [torso_box[0] + int(8 * s), torso_box[1] + int(8 * s), torso_box[2] - int(6 * s), torso_box[3] - int(8 * s)],
-        start=-75, end=75, fill=(*rim_color, 225), width=max(4, int(9 * s))
-    )
-    d.rectangle([cx - int(22 * s), torso_cy - int(68 * s), cx + int(22 * s), torso_cy - int(36 * s)], fill=skin, outline=outline, width=max(3, int(5 * s)))
-
-    # Head
-    hw = int(94 * s * head_pop)
-    hh = int(122 * s * head_pop)
-    head_cy = torso_cy - int(168 * s)
-    head_box = [cx - hw, head_cy - hh, cx + hw, head_cy + hh]
-    d.rounded_rectangle(head_box, radius=int(86 * s), fill=skin, outline=outline, width=lw)
-    d.arc(
-        [head_box[0] + int(8 * s), head_box[1] + int(8 * s), head_box[2] - int(6 * s), head_box[3] - int(8 * s)],
-        start=-70, end=70, fill=(*rim_color, 235), width=max(4, int(10 * s))
-    )
-
-    if not is_antagonist:
-        d.chord([cx - hw, head_cy - hh - int(8 * s), cx + hw, head_cy - int(18 * s)], start=185, end=355, fill=(28, 32, 44), outline=outline, width=lw)
-    else:
-        d.rectangle([cx - hw, head_cy - hh - int(16 * s), cx + hw, head_cy - int(58 * s)], fill=(30, 42, 66), outline=outline, width=lw)
-        d.rectangle([cx - hw - int(28 * s), head_cy - int(64 * s), cx + int(28 * s), head_cy - int(48 * s)], fill=(18, 24, 38))
-
-    eye_y = head_cy - int(18 * s)
-    eye_r = int(22 * s)
-    blink = (int(t * 10) % 37 == 0)
-
-    for e_off in (-30, 28):
-        ex = cx + int(e_off * s * dir_sign)
-        if blink:
-            d.line([(ex - eye_r, eye_y), (ex + eye_r, eye_y)], fill=outline, width=lw)
-        else:
-            ey_scale = 1.24 if expression == "shock" else (0.72 if expression == "squint" else 1.0)
-            d.ellipse(
-                [ex - eye_r, eye_y - int(eye_r * ey_scale), ex + eye_r, eye_y + int(eye_r * ey_scale)],
-                fill=(255, 255, 255), outline=outline, width=max(3, int(5 * s))
-            )
-            pup_r = int(9 * s)
-            d.ellipse(
-                [ex + int(5 * s * dir_sign) - pup_r, eye_y - pup_r, ex + int(5 * s * dir_sign) + pup_r, eye_y + pup_r],
-                fill=outline
-            )
-        brow_y = eye_y - int(32 * s)
-        tilt = (-10 if expression == "smirk" else (12 if expression == "shock" else 0)) * s
-        d.line([(ex - int(19 * s), brow_y - tilt), (ex + int(19 * s), brow_y + tilt)], fill=outline, width=max(4, int(7 * s)))
-
-    my = head_cy + int(44 * s)
-    if expression == "shock":
-        d.ellipse([cx - int(22 * s), my - int(26 * s), cx + int(22 * s), my + int(28 * s)], fill=(120, 24, 34), outline=outline, width=lw)
-    elif expression == "grin":
-        d.chord([cx - int(38 * s), my - int(22 * s), cx + int(38 * s), my + int(26 * s)], start=0, end=180, fill=(255, 255, 255), outline=outline, width=lw)
-    elif expression == "squint":
-        d.line([(cx - int(26 * s), my + int(4 * s)), (cx + int(28 * s), my - int(4 * s))], fill=outline, width=lw)
-    else:
-        d.arc([cx - int(32 * s), my - int(16 * s), cx + int(34 * s), my + int(20 * s)], start=10, end=165, fill=outline, width=lw)
-
-    # Front Connected Arm
-    shoulder_x = cx + int(24 * s * dir_sign)
-    shoulder_y = torso_cy - int(12 * s)
-    rad = math.radians(arm_angle_deg)
-    arm_len = 142 * s
-    elbow_x = shoulder_x + int(math.cos(rad) * (arm_len * 0.52) * dir_sign)
-    elbow_y = shoulder_y + int(math.sin(rad) * (arm_len * 0.52) + 16 * s)
-    hand_x = shoulder_x + int(math.cos(rad) * arm_len * dir_sign)
-    hand_y = shoulder_y + int(math.sin(rad) * arm_len)
-
-    d.line([(shoulder_x, shoulder_y), (elbow_x, elbow_y)], fill=shirt, width=max(12, int(26 * s)))
-    d.line([(elbow_x, elbow_y), (hand_x, hand_y)], fill=skin, width=max(10, int(20 * s)))
-    fhr = int(19 * s)
-    d.ellipse([hand_x - fhr, hand_y - fhr, hand_x + fhr, hand_y + fhr], fill=skin, outline=outline, width=max(3, int(5 * s)))
-
-    canvas.alpha_composite(layer)
-
-
-def stage4_composite_video(
-    scene_assets: list[dict],
-    cutaway_img: Image.Image,
+def stage4_render_animated_video(
+    scenes: list[Image.Image],
     timeline: list[dict],
     audio_path: Path,
     output_mp4: Path,
 ):
-    print("[Stage 4 — Compositing Characters & Usable Props into Surroundings]")
+    print("[Stage 4 — Rendering Multi-Scale Camera Motion, Speed Effects & Captions]")
     total_dur = timeline[-1]["end"]
     total_frames = int(math.ceil(total_dur * FPS))
 
     font_hud = get_font(42)
-    font_comic = get_font(46)
-    font_cap = get_font(104)
-    font_cap_big = get_font(124)
+    font_cap = get_font(108)
+    font_cap_big = get_font(128)
 
     still_indices = [
         0,
@@ -714,7 +516,7 @@ def stage4_composite_video(
         "-i", str(audio_path),
         "-c:v", "libx264",
         "-preset", "veryfast",
-        "-crf", "20",
+        "-crf", "19",
         "-pix_fmt", "yuv420p",
         "-c:a", "copy",
         "-shortest",
@@ -722,7 +524,6 @@ def stage4_composite_video(
     ]
     proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
-    expressions = ["smirk", "grin", "squint", "shock"]
     b_idx = 0
     still_counter = 0
 
@@ -731,75 +532,69 @@ def stage4_composite_video(
         while b_idx < len(timeline) - 1 and t >= timeline[b_idx]["end"]:
             b_idx += 1
         beat = timeline[b_idx]
-        asset = scene_assets[b_idx]
+        scene = scenes[b_idx]
         b_dur = max(0.1, beat["end"] - beat["start"])
         b_prog = (t - beat["start"]) / b_dur
 
-        drift_x = int(math.sin(t * 2.3) * 14)
+        # Distinct camera choreography per act (Hook 4-beat zoom -> Pan -> Speed Shake -> Cutaway Sweep -> Exit Zoom-Out)
+        drift_x = int(math.sin(t * 2.4) * 14)
         drift_y = int(math.cos(t * 1.9) * 10)
+        pan_shift_x = 0
 
-        # Dynamic camera scale per beat
-        cam_scales = [1.05 + 0.08 * b_prog, 1.12, 1.18 + 0.08 * b_prog, 1.04, 1.16 + 0.08 * b_prog]
-        cam_zoom = cam_scales[b_idx % 5]
-        bg = asset["surrounding"]
-        zw, zh = int(bg.width * cam_zoom), int(bg.height * cam_zoom)
-        bg_scaled = bg.resize((zw, zh), Image.Resampling.BILINEAR)
-        cx_crop = max(0, min(zw - WIDTH, (zw - WIDTH) // 2 + drift_x))
+        if b_idx == 0:
+            bt = t - beat["start"]
+            if bt < 0.6:
+                cam_zoom = 1.03
+            elif bt < 1.4:
+                cam_zoom = 1.24
+                pan_shift_x = 65
+            else:
+                cam_zoom = 1.12 + 0.08 * b_prog
+        elif b_idx == 1:
+            cam_zoom = 1.10 + 0.06 * b_prog
+            pan_shift_x = int(-55 + 110 * b_prog)
+        elif b_idx == 2:
+            # High-speed escalation with subtle vibration shake
+            cam_zoom = 1.12 + 0.16 * b_prog
+            drift_x += int(math.sin(t * 36.0) * 10)
+            drift_y += int(math.cos(t * 32.0) * 8)
+        elif b_idx == 3:
+            cam_zoom = 1.06 + 0.10 * b_prog
+            pan_shift_x = int(-40 + 80 * b_prog)
+        else:
+            cam_zoom = 1.22 - 0.12 * b_prog
+
+        zw, zh = int(scene.width * cam_zoom), int(scene.height * cam_zoom)
+        bg_scaled = scene.resize((zw, zh), Image.Resampling.BILINEAR)
+        cx_crop = max(0, min(zw - WIDTH, (zw - WIDTH) // 2 + pan_shift_x + drift_x))
         cy_crop = max(0, min(zh - HEIGHT, (zh - HEIGHT) // 2 + drift_y))
         frame = bg_scaled.crop((cx_crop, cy_crop, cx_crop + WIDTH, cy_crop + HEIGHT)).convert("RGBA")
 
-        expr_idx = int(t / 1.2) % len(expressions)
-        cur_expr = "shock" if (t >= beat["accent_time"] and t <= beat["accent_time"] + 1.1) else expressions[expr_idx]
-        rim_col = asset["rim_color"]
-        floor_y = 1520
-
-        # Composite usable foreground prop cutout if available for this beat
-        prop_cutout = asset.get("prop_cutout")
-        if prop_cutout is not None and b_idx != 3:
-            bob = int(math.sin(t * 5.5) * 16)
-            px = 680 - prop_cutout.width // 2 + drift_x
-            py = 880 - prop_cutout.height // 2 + bob
-            frame.alpha_composite(prop_cutout, (max(20, px), max(220, py)))
-
-        if b_idx == 3:
-            # Beat 3 ("You see..."): Internal Engineering Cutaway Panel
-            panel = Image.new("RGBA", frame.size, (0, 0, 0, 0))
-            pd = ImageDraw.Draw(panel)
-            pd.rounded_rectangle([105, 310, 975, 1070], radius=42, fill=(10, 20, 38, 242), outline=(0, 229, 255, 255), width=8)
-            pd.text((540, 368), beat["cutaway_title"], font=font_hud, fill=(0, 229, 255), anchor="mm")
-            panel.paste(cutaway_img.convert("RGBA"), (130, 420))
-            for p in range(6):
-                prog = ((t * 1.2 + p * 0.16) % 1.0)
-                ax = int(170 + prog * 740)
-                ay = 730 + int(math.sin(prog * math.pi * 2) * 24)
-                pd.ellipse([ax - 12, ay - 12, ax + 12, ay + 12], fill=(255, 235, 59, 245))
-            frame.alpha_composite(panel)
-            draw_bean_character(frame, 230, floor_y + 70, 0.86, t, cur_expr, -42.0, rim_color=rim_col)
-
-        elif b_idx == 1:
-            # Beat 1: Mockery confrontation with laughing antagonist + speech bubble
-            draw_bean_character(frame, 290, floor_y, 1.12, t, "squint", 18.0, rim_color=rim_col)
-            draw_bean_character(frame, 770, floor_y, 1.12, t, "grin", -35.0, is_antagonist=True, rim_color=rim_col)
-            ov = Image.new("RGBA", frame.size, (0, 0, 0, 0))
+        # Dynamic animated speed lines / glowing airflow sweep during Beat 2 & Beat 3
+        if b_idx in (2, 3):
+            ov = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
             od = ImageDraw.Draw(ov)
-            pop = 1.0 + 0.08 * math.sin(t * 10.0)
-            bw, bh = int(260 * pop), int(115 * pop)
-            bx, by = 760, 740
-            od.rounded_rectangle([bx - bw // 2, by - bh // 2, bx + bw // 2, by + bh // 2], radius=34, fill=(255, 255, 255, 245), outline=(18, 22, 32), width=7)
-            od.polygon([(bx - 20, by + bh // 2), (bx + 25, by + bh // 2), (bx - 5, by + bh // 2 + 34)], fill=(255, 255, 255, 245))
-            od.text((bx, by), "HA! HA! HA!", font=font_comic, fill=(232, 66, 60), anchor="mm")
+            if b_idx == 2:
+                for s_i in range(8):
+                    sy = 320 + s_i * 155
+                    sx = ((int(t * 1400) + s_i * 190) % (WIDTH + 300)) - 250
+                    od.line([(sx, sy), (sx + 210, sy)], fill=(0, 229, 255, 135), width=6)
+            else:
+                # Glowing airflow pulses sweeping across the cutaway diagram
+                for p_i in range(6):
+                    prog = ((t * 1.15 + p_i * 0.16) % 1.0)
+                    ax = int(120 + prog * 840)
+                    ay = 860 + int(math.sin(prog * math.pi * 2 + p_i) * 45)
+                    od.ellipse([ax - 12, ay - 12, ax + 12, ay + 12], fill=(0, 235, 255, 210))
             frame.alpha_composite(ov)
 
-        else:
-            arm_ang = -24.0 + math.sin(t * 7.0) * 18.0
-            draw_bean_character(frame, 310, floor_y, 1.14, t, cur_expr, arm_ang, rim_color=rim_col)
+        draw = ImageDraw.Draw(frame)
 
         # Top HUD Pill
-        draw = ImageDraw.Draw(frame)
-        draw.rounded_rectangle([140, 110, 940, 205], radius=34, fill=(15, 23, 42, 235), outline=(255, 214, 10, 255), width=6)
+        draw.rounded_rectangle([140, 110, 940, 205], radius=34, fill=(15, 23, 42, 230), outline=(255, 214, 10, 255), width=6)
         draw.text((540, 158), beat["hud_label"], font=font_hud, fill=(255, 230, 64), anchor="mm")
 
-        # Safe-Zone Single-Word Captions
+        # Safe-Zone Single-Word Captions (100% hyphen/dash free)
         active_w = None
         for w in beat["words"]:
             if w["start"] <= t <= w["end"] + 0.04:
@@ -807,7 +602,7 @@ def stage4_composite_video(
                 break
 
         if active_w:
-            cw = re.sub(r"[^\w']", "", active_w["word"]).upper()
+            cw = re.sub(r"[^A-Za-z0-9']", "", active_w["word"]).upper()
             if cw:
                 is_acc = cw == beat["accent_word"]
                 w_age = max(0.0, t - active_w["start"])
@@ -837,15 +632,15 @@ def stage4_composite_video(
     print(f"Stage 4 complete: exported {still_counter} verification stills + full MP4.")
 
 
-def send_to_telegram(video_path: Path, blueprint: dict):
+def send_to_telegram(video_path: Path, plan: dict):
     if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
         print("Telegram credentials missing; video saved locally at:", video_path)
         return
 
     caption = (
-        f"🎬 *Ethos Vision — 4-Stage Asset-First 2.5D Short*\n\n"
-        f"*Title:* `{blueprint['title']}`\n\n"
-        f"*Description:*\n`{blueprint['description']}`"
+        f"🎬 *Ethos Vision — Cohesive 2.5D Animated Short*\n\n"
+        f"*Title:* `{plan['title']}`\n\n"
+        f"*Description:*\n`{plan['description']}`"
     )[:1024]
 
     with open(video_path, "rb") as vf:
@@ -860,30 +655,26 @@ def send_to_telegram(video_path: Path, blueprint: dict):
             files={"video": (video_path.name, vf, "video/mp4")},
             timeout=120,
         ).raise_for_status()
-    print("✅ Delivered 4-stage video & metadata to Telegram!")
+    print("✅ Delivered cohesive 2.5D video & metadata to Telegram!")
 
 
 def main():
     topic = CUSTOM_TOPIC if CUSTOM_TOPIC else random.choice(STORY_SEEDS)
-    print(f"=== Ethos Vision 4-Stage Pipeline | Story: {topic} ===")
+    print(f"=== Ethos Vision Cohesive 2.5D Pipeline | Story: {topic} ===")
 
-    # Stage 1: Script + Visual Surrounding & Prop Blueprint
-    blueprint = stage1_generate_blueprint(topic)
-    print(f"Blueprint ready: {blueprint['title']}")
+    plan = generate_story_plan(topic)
+    print(f"Stage 1 ready: {plan['title']}")
 
-    # Stage 2: Audio Synthesis & Exact Timestamp Locking
-    audio_path, timeline = asyncio.run(stage2_build_audio_and_timeline(blueprint))
-    print(f"Master audio locked ({timeline[-1]['end']:.1f}s)")
+    audio_path, timeline = asyncio.run(stage2_build_audio(plan))
+    print(f"Stage 2 audio locked ({timeline[-1]['end']:.1f}s)")
 
-    # Stage 3: Generate Surroundings, Usable Props & Lighting Profiles
-    scene_assets, cutaway_img = stage3_generate_surroundings_and_elements(blueprint, timeline)
+    scenes = stage3_generate_all_5_scenes(timeline)
 
-    # Stage 4: Lighting-Matched Compositing
     output_mp4 = WORK_DIR / "final_short.mp4"
-    stage4_composite_video(scene_assets, cutaway_img, timeline, audio_path, output_mp4)
+    stage4_render_animated_video(scenes, timeline, audio_path, output_mp4)
     print(f"Rendered: {output_mp4} ({output_mp4.stat().st_size / (1024*1024):.2f} MB)")
 
-    send_to_telegram(output_mp4, blueprint)
+    send_to_telegram(output_mp4, plan)
 
 
 if __name__ == "__main__":
