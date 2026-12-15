@@ -1,21 +1,17 @@
 import asyncio
-import base64
-import io
 import json
 import math
 import os
 import random
 import re
 import subprocess
-import time
-import urllib.parse
 import wave
 from pathlib import Path
 
 import edge_tts
 import numpy as np
 import requests
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFont
 
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "").strip()
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -29,10 +25,10 @@ WORK_DIR = Path("build_temp")
 WORK_DIR.mkdir(parents=True, exist_ok=True)
 
 STORY_SEEDS = [
-    "How one tiny drop of liquid gallium metal turns a solid aluminum padlock into crumbly wet paper",
-    "Why airplane windows have a tiny pinhole at 35,000 feet and what happens if you plug it with chewing gum",
-    "How a teenager tricked a 10-ton steel bank vault door using nothing but a tiny yellow rubber wedge",
-    "Why bullet trains have a 50-foot kingfisher beak nose to stop sonic booms inside mountain tunnels",
+    ("airplane_hole", "Why airplane windows have a tiny pinhole at 35,000 feet and what happens if you plug it with chewing gum"),
+    ("gallium_padlock", "How one tiny drop of liquid gallium metal turns a solid aluminum padlock into crumbly wet paper"),
+    ("vault_wedge", "How a teenager tricked a 10-ton steel bank vault door using nothing but a tiny yellow rubber wedge"),
+    ("bullet_train", "Why bullet trains have a 50-foot kingfisher beak nose to stop sonic booms inside mountain tunnels"),
 ]
 
 
@@ -50,47 +46,37 @@ def parse_json_clean(raw_text: str) -> dict | None:
     return data
 
 
-def generate_rick_script(topic: str) -> dict:
-    system_prompt = """You are a viral YouTube Shorts director specializing in visual-first 2.5D animated explainers (34-38 seconds total, 100% understandable even on MUTE).
+def generate_rick_script(story_type: str, topic: str) -> dict:
+    system_prompt = """You are a viral YouTube Shorts scriptwriter specializing in visual-first 2.5D animated explainers (32-36 seconds total, 100% understandable even on MUTE).
 
 Output STRICT valid JSON only. No markdown fences, no commentary.
 
 MANDATORY 5-BEAT VISUAL STORYTELLING STRUCTURE:
-- Beat 0 (Act 1 — Visual Hook, ~4.5s): Protagonist Rick tests a tough object (e.g. smashing a massive padlock, pressing gum on an airplane window, wedging a vault door, testing a bullet train). NO dates, NO years, NO "Did you know".
-- Beat 1 (Act 2 — Mockery, ~6.5s): A skeptical guard or engineer laughs in Rick's face.
-- Beat 2 (Act 3 — The Secret Action, ~7.5s): Rick applies one tiny unexpected item (a silver drop of liquid gallium, a rubber wedge, etc.) and cracks/reactions begin spreading—WITHOUT explaining the physics yet.
-- Beat 3 (Act 4 — "You see..." X-Ray Cutaway, ~10s): Starts with exact words "You see," and explains the hidden internal mechanism in 2 crisp sentences.
-- Beat 4 (Act 5 — Physical Payoff & Seamless Loop, ~6s): Rick pokes/triggers the object and it visibly crumbles/opens/succeeds in a sharp twist that flows grammatically back into Beat 0's first word. NO wrap-up moral, NO "Subscribe".
+- Beat 0 (Act 1 — Visual Hook, ~4.5s): Protagonist Rick tests the exact object in the scene (e.g. pressing pink chewing gum onto an airplane window pinhole, or testing a padlock/vault/train). NO dates, NO years, NO "Did you know".
+- Beat 1 (Act 2 — Mockery, ~6.5s): A skeptical attendant, guard, or engineer laughs right in Rick's face.
+- Beat 2 (Act 3 — Escalation, ~7.5s): Physical danger/cracking/pressure builds visibly without explaining the science yet.
+- Beat 3 (Act 4 — "You see..." X-Ray Cutaway, ~10s): Starts with exact words "You see," and explains the hidden internal physics in 2 crisp sentences.
+- Beat 4 (Act 5 — Physical Payoff, ~6s): Rick pokes/triggers the object and it visibly shatters/crumbles/opens in a complete, punchy final sentence ending with a period. NO dangling prepositions like "into", NO wrap-up moral, NO "Subscribe".
 
 SPOKEN TEXT RULES:
-- Natural spoken English ONLY. No em-dashes (--), no brackets, no ALL-CAPS words, no stage directions.
-
-VISUAL METADATA:
-- 'story_type': one of ["gallium_padlock", "airplane_hole", "vault_wedge", "bullet_train"]
-- 'scene_prompt': 1 clean description of the setting (e.g. "industrial concrete testing workshop with dramatic spotlights") — NO brand names like Pixar/Disney, NO people, NO text.
-- 'cutaway_title': short 2-3 word title for Act 4 X-ray panel (e.g. "GRAIN BOUNDARIES", "3-PANE BLEED HOLE", "BOLT LEVERAGE", "NOSE AIRFLOW")
-- Each beat (0..4) includes:
-  * 'hud_label': short 2-3 word status badge (e.g. "SOLID PADLOCK", "GUARD LAUGHS", "GALLIUM DROP", "GRAIN BOUNDARIES", "SHACKLE CRUMBLES")
-  * 'accent_word': single uppercase word from 'spoken_text' to highlight in yellow.
+- Natural spoken English ONLY. Every beat MUST end with a complete grammatical word and period. No em-dashes (--), no hyphens inside words, no ALL-CAPS words.
 
 JSON Schema:
 {
   "title": "Catchy 55-char curiosity title #Shorts",
   "description": "2-line engaging description with #Shorts #Animation #Science",
-  "story_type": "gallium_padlock",
-  "scene_prompt": "industrial concrete testing workshop with warm amber spotlight and cool blue shadows",
-  "cutaway_title": "GRAIN BOUNDARIES",
+  "cutaway_title": "3-PANE BLEED HOLE",
   "beats": [
     {
       "act": 1,
       "spoken_text": "...",
-      "hud_label": "SOLID PADLOCK",
-      "accent_word": "PADLOCK"
+      "hud_label": "WINDOW PINHOLE",
+      "accent_word": "GUM"
     }
   ]
 }"""
 
-    user_msg = f"Write a 5-beat visual-first Rick's Clips script (~35s total, seamless loop, zero em-dashes) about: {topic}"
+    user_msg = f"Write a 5-beat visual-first script (~34s total, complete final sentence ending in a period, zero em-dashes) about: {topic}"
 
     if GEMINI_API_KEY:
         for g_model in ["gemini-2.5-flash", "gemini-2.0-flash"]:
@@ -109,9 +95,8 @@ JSON Schema:
                     txt = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
                     parsed = parse_json_clean(txt)
                     if parsed:
+                        parsed["story_type"] = story_type
                         return parsed
-                else:
-                    print(f"  -> Gemini HTTP {resp.status_code}: {resp.text[:160]}")
             except Exception as e:
                 print(f"  -> Gemini error: {e}")
 
@@ -143,6 +128,7 @@ JSON Schema:
                     if resp.status_code == 200:
                         parsed = parse_json_clean(resp.json()["choices"][0]["message"]["content"])
                         if parsed:
+                            parsed["story_type"] = story_type
                             return parsed
         except Exception as e:
             print(f"[Groq fallback error]: {e}")
@@ -150,95 +136,17 @@ JSON Schema:
     raise RuntimeError("Failed to generate script JSON. Check GEMINI_API_KEY in Ethos Vision repo secrets.")
 
 
-def is_valid_image(raw_bytes: bytes) -> bool:
-    if not raw_bytes or len(raw_bytes) < 12000:
-        return False
-    try:
-        im = Image.open(io.BytesIO(raw_bytes))
-        im.verify()
-        return True
-    except Exception:
-        return False
-
-
-def build_crisp_backdrop(scene_prompt: str) -> Image.Image:
-    """Generates a sharp, high-contrast 2.5D illustrated backdrop (with clean procedural fallback)."""
-    clean_p = re.sub(r"(?i)\b(pixar|disney|dreamworks|rick'?s\s*clips|meets)\b", "", scene_prompt)
-    clean_p = re.sub(r"\s+", " ", clean_p).strip()
-    full_p = (
-        f"{clean_p}, crisp 2.5D stylized digital background painting, architectural workshop/lab depth, "
-        "cool slate blue shadows and warm amber overhead spotlight, sharp focus, NO people, NO characters, NO text"
-    )
-    raw_bytes = None
-
-    if GEMINI_API_KEY:
-        try:
-            g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key={GEMINI_API_KEY}"
-            resp = requests.post(
-                g_url,
-                json={
-                    "contents": [{"parts": [{"text": f"Generate a vertical 9:16 2.5D illustrated background: {full_p}"}]}],
-                    "generationConfig": {"responseModalities": ["IMAGE"]},
-                },
-                timeout=55,
-            )
-            if resp.status_code == 200:
-                for cand in resp.json().get("candidates", []):
-                    for part in cand.get("content", {}).get("parts", []):
-                        inline = part.get("inlineData", {})
-                        if inline.get("data"):
-                            decoded = base64.b64decode(inline["data"])
-                            if is_valid_image(decoded):
-                                raw_bytes = decoded
-                                break
-        except Exception as e:
-            print(f"  [Backdrop image info]: {e}")
-
-    w, h = 1440, 2560
-    if raw_bytes:
-        img = Image.open(io.BytesIO(raw_bytes)).convert("RGB")
-        img = img.crop((0, int(img.height * 0.06), img.width, int(img.height * 0.94)))
-        target_ratio = w / h
-        src_ratio = img.width / max(1, img.height)
-        if src_ratio > target_ratio:
-            nw = int(img.height * target_ratio)
-            left = (img.width - nw) // 2
-            img = img.crop((left, 0, left + nw, img.height))
-        else:
-            nh = int(img.width / target_ratio)
-            top = (img.height - nh) // 2
-            img = img.crop((0, top, img.width, top + nh))
-        img = img.resize((w, h), Image.Resampling.LANCZOS)
-    else:
-        # Crisp architectural workshop/lab backdrop
-        img = Image.new("RGB", (w, h), (18, 28, 48))
-        d = ImageDraw.Draw(img)
-        for y in range(h):
-            r = y / h
-            d.line([(0, y), (w, y)], fill=(int(18 + 20 * r), int(28 + 32 * r), int(48 + 46 * r)))
-        for x in range(160, w, 320):
-            d.rectangle([x, 120, x + 24, 1820], fill=(24, 38, 66))
-        d.rectangle([0, 1820, w, h], fill=(16, 22, 34))
-        d.line([(0, 1820), (w, 1820)], fill=(255, 180, 68), width=8)
-
-    # Darken lower floor area slightly so characters & foreground props pop with crisp contrast
-    overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    od = ImageDraw.Draw(overlay)
-    for y in range(h - 720, h):
-        alpha = int(165 * ((y - (h - 720)) / 720))
-        od.line([(0, y), (w, y)], fill=(10, 14, 24, alpha))
-    return Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
-
-
 def clean_spoken_text(text: str) -> str:
     text = re.sub(r"\[.*?\]|\(.*?\)|\*.*?\*", "", text)
-    text = text.replace("—", " ").replace("–", " ").replace("--", " ")
-    text = re.sub(r"\b(laugh|laughs|shatter|gasp|gasps|boom|sigh)\s*[.!?]?$", ".", text, flags=re.IGNORECASE)
+    text = text.replace("—", " ").replace("–", " ").replace("--", " ").replace("-", " ")
     def fix_caps(m):
         w = m.group(0)
         return w if w in {"PSI", "MM", "KM", "DNA", "USA", "TV", "AI", "IQ", "FT"} else w.lower()
     text = re.sub(r"\b[A-Z]{2,}\b", fix_caps, text)
-    return re.sub(r"\s+", " ", text).strip()
+    text = re.sub(r"\s+", " ", text).strip()
+    if text and text[-1] not in ".!?":
+        text += "."
+    return text
 
 
 async def synthesize_natural_voice(text: str, out_mp3: Path, is_last: bool = False) -> tuple[float, list[dict]]:
@@ -281,15 +189,15 @@ async def synthesize_natural_voice(text: str, out_mp3: Path, is_last: bool = Fal
         from gtts import gTTS
         gTTS(text=text, lang="en", tld="com").save(str(out_mp3))
 
+    # Do NOT trim the end of the last clip so the final word is never clipped!
     trimmed_mp3 = out_mp3.with_suffix(".trim.mp3")
-    pad_filter = ",apad=pad_dur=0.25" if is_last else ""
+    if is_last:
+        af = "silenceremove=start_periods=1:start_silence=0.03:start_threshold=-50dB,apad=pad_dur=0.45"
+    else:
+        af = "silenceremove=start_periods=1:start_silence=0.03:start_threshold=-50dB,areverse,silenceremove=start_periods=1:start_silence=0.06:start_threshold=-50dB,areverse"
+
     subprocess.run(
-        [
-            "ffmpeg", "-y", "-i", str(out_mp3),
-            "-af", f"silenceremove=start_periods=1:start_silence=0.03:start_threshold=-50dB,"
-                   f"areverse,silenceremove=start_periods=1:start_silence=0.08:start_threshold=-50dB,areverse{pad_filter}",
-            str(trimmed_mp3)
-        ],
+        ["ffmpeg", "-y", "-i", str(out_mp3), "-af", af, str(trimmed_mp3)],
         check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
     )
     trimmed_mp3.replace(out_mp3)
@@ -305,7 +213,7 @@ async def synthesize_natural_voice(text: str, out_mp3: Path, is_last: bool = Fal
         total_c = max(1, sum(len(w) for w in raw_w))
         cur = 0.0
         for w in raw_w:
-            wd = (dur - (0.25 if is_last else 0.0)) * (len(w) / total_c)
+            wd = (dur - (0.45 if is_last else 0.0)) * (len(w) / total_c)
             words.append({"word": w, "start": cur, "end": cur + wd})
             cur += wd
 
@@ -314,10 +222,8 @@ async def synthesize_natural_voice(text: str, out_mp3: Path, is_last: bool = Fal
 
 async def build_master_audio(script_data: dict) -> tuple[Path, list[dict]]:
     beats = script_data["beats"][:5]
-    story_type = script_data.get("story_type", "gallium_padlock")
-    cutaway_title = str(script_data.get("cutaway_title", "INTERNAL STRUCTURE")).upper()[:24]
-
-    # Deterministic 5-act visual modes so every beat shows a completely different visual composition!
+    story_type = script_data.get("story_type", "airplane_hole")
+    cutaway_title = str(script_data.get("cutaway_title", "INTERNAL MECHANISM")).upper()[:24]
     forced_modes = ["hook_action", "medium_mockery", "macro_secret", "cutaway_xray", "twist_payoff"]
 
     concat_file = WORK_DIR / "concat.txt"
@@ -428,6 +334,65 @@ def get_font(size: int) -> ImageFont.FreeTypeFont:
         if os.path.exists(p):
             return ImageFont.truetype(p, size=size)
     return ImageFont.load_default()
+
+
+def build_story_environment(story_type: str) -> Image.Image:
+    """Renders an unmistakable 2.5D architectural set matching the exact story."""
+    w, h = 1440, 2560
+    img = Image.new("RGB", (w, h), (18, 28, 48))
+    d = ImageDraw.Draw(img)
+
+    if story_type == "airplane_hole":
+        # Airplane Cabin Interior with Overhead Luggage Bins & Oval Windows!
+        for y in range(h):
+            r = y / h
+            d.line([(0, y), (w, y)], fill=(int(24 + 26 * r), int(38 + 38 * r), int(68 + 54 * r)))
+        for x in range(160, w, 360):
+            d.rectangle([x, 120, x + 26, 1820], fill=(32, 50, 86))
+        # Overhead luggage lockers
+        d.rounded_rectangle([140, 240, 1300, 470], radius=42, fill=(44, 66, 108), outline=(92, 128, 178), width=8)
+        d.line([(180, 415), (1260, 415)], fill=(255, 198, 72), width=6)
+        # Left cabin window with sky & clouds
+        d.rounded_rectangle([240, 620, 520, 1080], radius=130, fill=(216, 228, 244), outline=(48, 70, 108), width=10)
+        d.rounded_rectangle([265, 645, 495, 1055], radius=110, fill=(38, 128, 218))
+        d.ellipse([290, 920, 420, 995], fill=(245, 250, 255))
+        # Cabin floor & aisle runner
+        d.rectangle([0, 1820, w, h], fill=(18, 24, 38))
+        d.line([(0, 1820), (w, 1820)], fill=(255, 180, 68), width=8)
+
+    elif story_type == "bullet_train":
+        # High-Speed Mountain Tunnel Entrance & Dual Tracks!
+        for y in range(h):
+            r = y / h
+            d.line([(0, y), (w, y)], fill=(int(16 + 22 * r), int(26 + 34 * r), int(52 + 56 * r)))
+        d.rounded_rectangle([240, 480, 1200, 1820], radius=440, fill=(10, 14, 24), outline=(72, 96, 138), width=20)
+        for rad in (380, 280, 180):
+            d.arc([720 - rad, 1020 - rad, 720 + rad, 1020 + rad], start=180, end=360, fill=(48, 74, 118), width=12)
+        d.rectangle([0, 1820, w, h], fill=(20, 26, 40))
+        d.line([(0, 1820), (w, 1820)], fill=(0, 229, 255), width=8)
+        d.line([(420, 1820), (680, 1340)], fill=(180, 198, 222), width=12)
+        d.line([(1020, 1820), (760, 1340)], fill=(180, 198, 222), width=12)
+
+    elif story_type == "vault_wedge":
+        # Bank Vault Corridor with Reinforced Steel Walls!
+        for y in range(h):
+            r = y / h
+            d.line([(0, y), (w, y)], fill=(int(18 + 18 * r), int(24 + 24 * r), int(38 + 38 * r)))
+        for x in range(180, w, 300):
+            d.rectangle([x, 140, x + 22, 1820], fill=(28, 36, 54))
+        d.rectangle([0, 1820, w, h], fill=(16, 20, 32))
+        d.line([(0, 1820), (w, 1820)], fill=(255, 196, 54), width=8)
+
+    else:  # gallium_padlock workshop
+        for y in range(h):
+            r = y / h
+            d.line([(0, y), (w, y)], fill=(int(18 + 20 * r), int(28 + 32 * r), int(48 + 46 * r)))
+        for x in range(160, w, 320):
+            d.rectangle([x, 120, x + 24, 1820], fill=(24, 38, 66))
+        d.rectangle([0, 1820, w, h], fill=(16, 22, 34))
+        d.line([(0, 1820), (w, 1820)], fill=(255, 180, 68), width=8)
+
+    return img
 
 
 def draw_bean_character(
@@ -563,7 +528,7 @@ def draw_bean_character(
     canvas.alpha_composite(layer)
 
 
-def draw_mute_readable_visuals(
+def draw_story_matched_visuals(
     canvas: Image.Image,
     visual_mode: str,
     story_type: str,
@@ -574,105 +539,166 @@ def draw_mute_readable_visuals(
     font_small: ImageFont.FreeTypeFont,
     font_comic: ImageFont.FreeTypeFont,
 ):
-    """
-    Renders unmistakable foreground storytelling props & animations so any viewer
-    understands the entire plot immediately even with the phone on MUTE.
-    """
+    """Renders story-specific hero props, animations & cutaways so every story is 100% readable on MUTE."""
     layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
+    ox, oy = 740, 860
 
-    # Center-right stage coordinates for the giant hero object (Padlock / Window / Vault / Train)
-    ox, oy = 740, 880
+    # --- 1. AIRPLANE WINDOW BLEED-HOLE STORY ---
+    if story_type == "airplane_hole":
+        if visual_mode in ("hook_action", "macro_secret", "twist_payoff"):
+            # Giant Oval Airplane Window with Sky, Clouds, Bleed Pinhole & Chewing Gum!
+            d.rounded_rectangle([ox - 210, oy - 310, ox + 210, oy + 310], radius=185, fill=(224, 234, 248), outline=(36, 52, 82), width=14)
+            d.rounded_rectangle([ox - 172, oy - 272, ox + 172, oy + 272], radius=155, fill=(36, 128, 224))
+            d.rounded_rectangle([ox - 172, oy + 20, ox + 172, oy + 272], radius=135, fill=(98, 178, 245))
+            # Moving clouds outside
+            c_shift = int(math.sin(t * 1.5) * 28)
+            d.ellipse([ox - 135 + c_shift, oy + 95, ox + 20 + c_shift, oy + 185], fill=(248, 252, 255))
+            d.ellipse([ox - 15 + c_shift, oy + 80, ox + 145 + c_shift, oy + 175], fill=(238, 246, 255))
 
-    def draw_giant_padlock(state: str, prog: float):
-        # Shackle (top U-bar)
-        if state == "crumble":
-            # Broken shackle pieces separating + falling grey dust!
-            shift = int(prog * 55)
-            d.arc([ox - 125 - shift, oy - 250 - shift, ox + 15, oy + 10], start=180, end=275, fill=(175, 185, 198), width=36)
-            d.arc([ox - 15, oy - 250 + shift, ox + 125 + shift, oy + 10], start=265, end=360, fill=(140, 150, 165), width=36)
-            # Falling grey dust particles
-            rng = random.Random(99)
-            for p_i in range(28):
-                px = ox + rng.randint(-140, 140)
-                py = oy - 140 + int(((prog * 420 + p_i * 23) % 380))
-                pr = rng.randint(6, 15)
-                d.ellipse([px - pr, py - pr, px + pr, py + pr], fill=(165, 175, 188, 230))
-        else:
-            d.arc([ox - 125, oy - 250, ox + 125, oy + 10], start=180, end=360, fill=(210, 220, 234), width=36)
-            d.arc([ox - 125, oy - 250, ox + 125, oy + 10], start=180, end=360, fill=(30, 40, 58), width=6)
+            # Tiny Bleed Pinhole + Bright Pink Chewing Gum Plugged Over It!
+            hole_y = oy + 195
+            d.ellipse([ox - 14, hole_y - 14, ox + 14, hole_y + 14], fill=(14, 22, 38), outline=(255, 214, 10), width=4)
+            gum_r = 34 if visual_mode == "hook_action" else 42
+            d.ellipse([ox - gum_r, hole_y - gum_r + 6, ox + gum_r, hole_y + gum_r - 6], fill=(255, 92, 168), outline=(180, 32, 98), width=5)
 
-        # Heavy Padlock Body
-        d.rounded_rectangle([ox - 175, oy - 115, ox + 175, oy + 215], radius=38, fill=(235, 178, 42), outline=(28, 34, 48), width=10)
-        d.rounded_rectangle([ox - 145, oy - 85, ox + 145, oy + 185], radius=24, fill=(250, 198, 64))
-        # Keyhole
-        d.ellipse([ox - 26, oy + 10, ox + 26, oy + 62], fill=(24, 30, 44))
-        d.polygon([(ox - 14, oy + 50), (ox + 14, oy + 50), (ox + 24, oy + 115), (ox - 24, oy + 115)], fill=(24, 30, 44))
+            if visual_mode == "hook_action":
+                d.rounded_rectangle([ox - 145, oy - 395, ox + 145, oy - 325], radius=22, fill=(255, 92, 168), outline=(255, 255, 255), width=5)
+                d.text((ox, oy - 360), "GUM PLUGGED!", font=font_small, fill=(255, 255, 255), anchor="mm")
 
-        if state == "impact":
-            # Comic impact bounce stars & "CLANG!" badge showing the padlock refuses to scratch!
-            bounce = int(abs(math.sin(t * 14.0)) * 22)
-            for ang in (-35, 0, 35, 145, 180, 215):
-                rad = math.radians(ang)
-                sx1 = ox + int(math.cos(rad) * (195 + bounce))
-                sy1 = oy + 40 + int(math.sin(rad) * (195 + bounce))
-                sx2 = ox + int(math.cos(rad) * (245 + bounce))
-                sy2 = oy + 40 + int(math.sin(rad) * (245 + bounce))
-                d.line([(sx1, sy1), (sx2, sy2)], fill=(255, 235, 59), width=10)
-            d.rounded_rectangle([ox - 135, oy - 345, ox + 135, oy - 275], radius=22, fill=(255, 82, 82), outline=(255, 255, 255), width=5)
-            d.text((ox, oy - 310), "ZERO SCRATCH!", font=font_small, fill=(255, 255, 255), anchor="mm")
+            elif visual_mode == "macro_secret":
+                # Spreading Ice & Frost Cracks across the window glass!
+                reach = int(50 + b_prog * 145)
+                for ang_deg in range(0, 360, 40):
+                    rad = math.radians(ang_deg)
+                    d.line([(ox, hole_y), (ox + int(math.cos(rad) * reach), hole_y + int(math.sin(rad) * reach))], fill=(215, 248, 255), width=7)
+                d.rounded_rectangle([ox - 155, oy - 395, ox + 155, oy - 325], radius=22, fill=(0, 180, 255), outline=(255, 255, 255), width=5)
+                d.text((ox, oy - 360), "FROST SPREADING!", font=font_small, fill=(255, 255, 255), anchor="mm")
 
-        elif state == "gallium_drop":
-            # Pipette dropper squeezing a bright silver liquid gallium drop onto the shackle + spreading cracks!
-            d.polygon([(ox - 28, oy - 430), (ox + 28, oy - 430), (ox + 10, oy - 320), (ox - 10, oy - 320)], fill=(200, 225, 245), outline=(24, 34, 52))
-            d.rounded_rectangle([ox - 34, oy - 490, ox + 34, oy - 425], radius=16, fill=(0, 229, 255), outline=(24, 34, 52), width=5)
-            drop_y = int(oy - 310 + ((t * 1.6) % 1.0) * 85)
-            d.ellipse([ox - 16, drop_y - 20, ox + 16, drop_y + 20], fill=(235, 245, 255), outline=(0, 229, 255), width=4)
-            # Spreading silver-cyan embrittlement veins across the shackle
-            spread = int(prog * 110)
-            d.line([(ox, oy - 232), (ox - spread, oy - 210)], fill=(0, 229, 255), width=9)
-            d.line([(ox, oy - 232), (ox + spread, oy - 210)], fill=(0, 229, 255), width=9)
+            elif visual_mode == "twist_payoff":
+                # Shattered Glass Lines + Flying Glass Shards!
+                for ang_deg in range(0, 360, 25):
+                    rad = math.radians(ang_deg)
+                    d.line([(ox, hole_y), (ox + int(math.cos(rad) * 185), hole_y + int(math.sin(rad) * 220))], fill=(255, 255, 255), width=8)
+                rng = random.Random(77)
+                for s_i in range(18):
+                    sx = ox + rng.randint(-150, 150) + int(b_prog * rng.randint(-90, 90))
+                    sy = oy - 80 + int(((b_prog * 380 + s_i * 29) % 360))
+                    d.polygon([(sx, sy), (sx + 24, sy + 12), (sx + 10, sy + 32)], fill=(210, 242, 255, 235))
 
-    if visual_mode == "hook_action":
-        draw_giant_padlock("impact", b_prog)
+        elif visual_mode == "cutaway_xray":
+            # Crisp 3-Pane Airplane Window Cross-Section Cutaway!
+            panel = [110, 310, 970, 1090]
+            d.rounded_rectangle(panel, radius=42, fill=(10, 20, 38, 245), outline=(0, 229, 255, 255), width=8)
+            d.text((540, 368), cutaway_title, font=font_hud, fill=(0, 229, 255), anchor="mm")
+            panes = [
+                ("OUTER PANE", (255, 167, 38, 225)),
+                ("MIDDLE + HOLE", (66, 165, 245, 215)),
+                ("INNER PANE", (102, 187, 106, 215)),
+            ]
+            for i, (label, col) in enumerate(panes):
+                px = 260 + i * 240
+                d.rounded_rectangle([px, 490, px + 46, 960], radius=14, fill=col, outline=(255, 255, 255, 240), width=5)
+                d.text((px + 23, 1005), label, font=font_small, fill=(220, 235, 255), anchor="mm")
+                if i == 1:
+                    d.rectangle([px - 4, 710, px + 50, 750], fill=(10, 20, 38, 255))
+            # Blocked airflow bouncing back in red!
+            for p in range(5):
+                prog = ((t * 1.4 + p * 0.2) % 1.0)
+                ax = int(830 - prog * 280)
+                d.ellipse([ax - 12, 718, ax + 12, 742], fill=(255, 82, 82, 250))
+            d.text((540, 1050), "PRESSURE BLOCKED!", font=font_small, fill=(255, 230, 64), anchor="mm")
 
-    elif visual_mode == "medium_mockery":
-        # Animated comic "HA! HA!" speech bubbles above the laughing guard so mockery is clear on mute!
+    # --- 2. GALLIUM PADLOCK STORY ---
+    elif story_type == "gallium_padlock":
+        if visual_mode in ("hook_action", "macro_secret", "twist_payoff"):
+            if visual_mode == "twist_payoff":
+                shift = int(b_prog * 55)
+                d.arc([ox - 125 - shift, oy - 250 - shift, ox + 15, oy + 10], start=180, end=275, fill=(175, 185, 198), width=36)
+                d.arc([ox - 15, oy - 250 + shift, ox + 125 + shift, oy + 10], start=265, end=360, fill=(140, 150, 165), width=36)
+            else:
+                d.arc([ox - 125, oy - 250, ox + 125, oy + 10], start=180, end=360, fill=(210, 220, 234), width=36)
+            d.rounded_rectangle([ox - 175, oy - 115, ox + 175, oy + 215], radius=38, fill=(235, 178, 42), outline=(28, 34, 48), width=10)
+            d.ellipse([ox - 26, oy + 10, ox + 26, oy + 62], fill=(24, 30, 44))
+            d.polygon([(ox - 14, oy + 50), (ox + 14, oy + 50), (ox + 24, oy + 115), (ox - 24, oy + 115)], fill=(24, 30, 44))
+
+            if visual_mode == "macro_secret":
+                d.polygon([(ox - 28, oy - 430), (ox + 28, oy - 430), (ox + 10, oy - 320), (ox - 10, oy - 320)], fill=(200, 225, 245))
+                drop_y = int(oy - 310 + ((t * 1.6) % 1.0) * 85)
+                d.ellipse([ox - 16, drop_y - 20, ox + 16, drop_y + 20], fill=(0, 229, 255))
+        elif visual_mode == "cutaway_xray":
+            panel = [110, 310, 970, 1090]
+            d.rounded_rectangle(panel, radius=42, fill=(10, 20, 38, 245), outline=(0, 229, 255, 255), width=8)
+            d.text((540, 368), cutaway_title, font=font_hud, fill=(0, 229, 255), anchor="mm")
+            sep = int(b_prog * 28)
+            for gx1, gy1, gx2, gy2 in [
+                (250 - sep, 470 - sep, 520 - sep, 710 - sep),
+                (560 + sep, 470 - sep, 830 + sep, 710 - sep),
+                (250 - sep, 750 + sep, 520 - sep, 990 + sep),
+                (560 + sep, 750 + sep, 830 + sep, 990 + sep),
+            ]:
+                d.rounded_rectangle([gx1, gy1, gx2, gy2], radius=28, fill=(58, 78, 108), outline=(160, 190, 225), width=6)
+                d.text(((gx1 + gx2) // 2, (gy1 + gy2) // 2), "METAL GRAIN", font=font_small, fill=(220, 235, 255), anchor="mm")
+            d.rectangle([520 - sep, 460, 560 + sep, 1000], fill=(0, 229, 255, 220))
+            d.rectangle([240, 710 - sep, 840, 750 + sep], fill=(0, 229, 255, 220))
+
+    # --- 3. BANK VAULT WEDGE STORY ---
+    elif story_type == "vault_wedge":
+        if visual_mode in ("hook_action", "macro_secret", "twist_payoff"):
+            swing = int(b_prog * 140) if visual_mode == "twist_payoff" else 0
+            if swing > 20:
+                # Gold bars glowing inside open vault!
+                d.rounded_rectangle([ox - 180, oy - 240, ox + 180, oy + 240], radius=32, fill=(24, 32, 48), outline=(255, 214, 10), width=8)
+                for row in range(3):
+                    for col_i in range(2):
+                        gx = ox - 110 + col_i * 120
+                        gy = oy + 60 - row * 55
+                        d.polygon([(gx, gy), (gx + 95, gy), (gx + 80, gy - 38), (gx + 15, gy - 38)], fill=(255, 215, 0), outline=(180, 130, 0))
+            # Heavy circular vault door
+            d.ellipse([ox - 220 + swing, oy - 220, ox + 220 + swing, oy + 220], fill=(130, 144, 162), outline=(34, 42, 56), width=14)
+            d.ellipse([ox - 150 + swing, oy - 150, ox + 150 + swing, oy + 150], fill=(88, 100, 118), outline=(255, 204, 51), width=8)
+            # Yellow rubber wedge under bottom edge!
+            d.polygon([(ox - 45, oy + 235), (ox + 45, oy + 235), (ox + 45, oy + 195)], fill=(255, 214, 10), outline=(24, 28, 38))
+        elif visual_mode == "cutaway_xray":
+            panel = [110, 310, 970, 1090]
+            d.rounded_rectangle(panel, radius=42, fill=(10, 20, 38, 245), outline=(0, 229, 255, 255), width=8)
+            d.text((540, 368), cutaway_title, font=font_hud, fill=(0, 229, 255), anchor="mm")
+            lift = int(b_prog * 45)
+            d.rectangle([280, 520 - lift, 460, 940 - lift], fill=(120, 136, 158), outline=(255, 255, 255), width=6)
+            d.rectangle([460, 680 - lift, 680, 730 - lift], fill=(255, 204, 51))
+            d.polygon([(310, 960), (440, 960), (440, 960 - lift - 20)], fill=(255, 214, 10))
+            d.text((540, 1040), "LOCKING BOLT CLEARED!", font=font_small, fill=(0, 230, 118), anchor="mm")
+
+    # --- 4. BULLET TRAIN KINGFISHER NOSE STORY ---
+    else:
+        if visual_mode in ("hook_action", "macro_secret", "twist_payoff"):
+            surge = int(b_prog * 140) if visual_mode in ("macro_secret", "twist_payoff") else 0
+            tx, ty = 560 - surge, 890
+            d.rounded_rectangle([tx + 160, ty - 95, tx + 560, ty + 130], radius=42, fill=(242, 246, 252), outline=(24, 36, 58), width=8)
+            d.rectangle([tx + 160, ty + 20, tx + 560, ty + 58], fill=(0, 122, 255))
+            d.polygon([(tx - 40, ty + 85), (tx + 175, ty - 92), (tx + 175, ty + 128)], fill=(242, 246, 252), outline=(24, 36, 58))
+            d.ellipse([tx + 10, ty + 48, tx + 46, ty + 74], fill=(255, 244, 140))
+        elif visual_mode == "cutaway_xray":
+            panel = [110, 310, 970, 1090]
+            d.rounded_rectangle(panel, radius=42, fill=(10, 20, 38, 245), outline=(0, 229, 255, 255), width=8)
+            d.text((540, 368), cutaway_title, font=font_hud, fill=(0, 229, 255), anchor="mm")
+            d.polygon([(240, 740), (780, 560), (780, 920)], fill=(242, 248, 255), outline=(0, 229, 255))
+            for p in range(6):
+                prog = ((t * 1.2 + p * 0.16) % 1.0)
+                ax = int(190 + prog * 680)
+                spread = int(max(0, (ax - 240) * 0.34))
+                d.ellipse([ax - 10, 730 - spread - 10, ax + 10, 730 - spread + 10], fill=(0, 230, 118, 250))
+                d.ellipse([ax - 10, 750 + spread - 10, ax + 10, 750 + spread + 10], fill=(0, 230, 118, 250))
+            d.text((540, 1040), "AIR SPLITS SMOOTHLY!", font=font_small, fill=(0, 230, 118), anchor="mm")
+
+    # Universal Mockery Speech Bubble in Beat 1 (so mockery is always clear on mute!)
+    if visual_mode == "medium_mockery":
         pop = 1.0 + 0.08 * math.sin(t * 10.0)
         bw, bh = int(260 * pop), int(115 * pop)
         bx, by = 760, 740
         d.rounded_rectangle([bx - bw // 2, by - bh // 2, bx + bw // 2, by + bh // 2], radius=34, fill=(255, 255, 255, 245), outline=(18, 22, 32), width=7)
         d.polygon([(bx - 20, by + bh // 2), (bx + 25, by + bh // 2), (bx - 5, by + bh // 2 + 34)], fill=(255, 255, 255, 245))
         d.text((bx, by), "HA! HA! HA!", font=font_comic, fill=(232, 66, 60), anchor="mm")
-
-    elif visual_mode == "macro_secret":
-        draw_giant_padlock("gallium_drop", b_prog)
-
-    elif visual_mode == "cutaway_xray":
-        # Glowing X-Ray Microscopic Cutaway showing liquid metal dissolving crystal grain boundaries!
-        panel = [110, 310, 970, 1090]
-        d.rounded_rectangle(panel, radius=42, fill=(10, 20, 38, 245), outline=(0, 229, 255, 255), width=8)
-        d.text((540, 368), cutaway_title, font=font_hud, fill=(0, 229, 255), anchor="mm")
-
-        # Metallic Crystal Grains separating as glowing silver liquid infiltrates between them
-        sep = int(b_prog * 28)
-        grains = [
-            (250 - sep, 470 - sep, 520 - sep, 710 - sep),
-            (560 + sep, 470 - sep, 830 + sep, 710 - sep),
-            (250 - sep, 750 + sep, 520 - sep, 990 + sep),
-            (560 + sep, 750 + sep, 830 + sep, 990 + sep),
-        ]
-        for gx1, gy1, gx2, gy2 in grains:
-            d.rounded_rectangle([gx1, gy1, gx2, gy2], radius=28, fill=(58, 78, 108), outline=(160, 190, 225), width=6)
-            d.text(((gx1 + gx2) // 2, (gy1 + gy2) // 2), "METAL GRAIN", font=font_small, fill=(220, 235, 255), anchor="mm")
-
-        # Glowing liquid metal infiltrating the central vertical & horizontal channels
-        d.rectangle([520 - sep, 460, 560 + sep, 1000], fill=(0, 229, 255, 220))
-        d.rectangle([240, 710 - sep, 840, 750 + sep], fill=(0, 229, 255, 220))
-        d.text((540, 1045), "BONDS DISSOLVING!", font=font_small, fill=(255, 230, 64), anchor="mm")
-
-    elif visual_mode == "twist_payoff":
-        draw_giant_padlock("crumble", b_prog)
 
     canvas.alpha_composite(layer)
 
@@ -737,7 +763,6 @@ def render_hybrid_video(
         drift_x = int(math.sin(t * 2.3) * 14)
         drift_y = int(math.cos(t * 1.9) * 10)
 
-        # Distinct camera framing per act
         if mode == "hook_action":
             cam_zoom, pan_x, pan_y = 1.06 + 0.08 * b_prog, 180, 300
         elif mode == "medium_mockery":
@@ -760,8 +785,7 @@ def render_hybrid_video(
 
         floor_y = 1520
 
-        # Render Mute-Readable Foreground Props & Cutaways + Grounded Bean-Head Acting
-        draw_mute_readable_visuals(
+        draw_story_matched_visuals(
             frame, mode, beat["story_type"], beat["cutaway_title"], b_prog, t, font_hud, font_small, font_comic
         )
 
@@ -771,18 +795,15 @@ def render_hybrid_video(
             draw_bean_character(frame, 290, floor_y, 1.12, t, "squint", 18.0)
             draw_bean_character(frame, 770, floor_y, 1.12, t, "grin", -35.0, is_antagonist=True)
         elif mode == "twist_payoff":
-            # Rick reaches out to poke the padlock shackle as it crumbles!
             draw_bean_character(frame, 360, floor_y, 1.15, t, "shock", -18.0)
         else:
             arm_ang = -24.0 + math.sin(t * 7.0) * 18.0
             draw_bean_character(frame, 310, floor_y, 1.14, t, cur_expr, arm_ang)
 
-        # Top HUD Pill
         draw = ImageDraw.Draw(frame)
         draw.rounded_rectangle([140, 110, 940, 205], radius=34, fill=(15, 23, 42, 235), outline=(255, 214, 10, 255), width=6)
         draw.text((540, 158), beat["hud_label"], font=font_hud, fill=(255, 230, 64), anchor="mm")
 
-        # Safe-Zone Single-Word Captions
         active_w = None
         for w in beat["words"]:
             if w["start"] <= t <= w["end"] + 0.04:
@@ -826,7 +847,7 @@ def send_to_telegram(video_path: Path, script_data: dict):
         return
 
     caption = (
-        f"🎬 *Ethos Vision — Mute-Readable 2.5D Short*\n\n"
+        f"🎬 *Ethos Vision — Story-Matched 2.5D Short*\n\n"
         f"*Title:* `{script_data['title']}`\n\n"
         f"*Description:*\n`{script_data['description']}`"
     )[:1024]
@@ -843,18 +864,31 @@ def send_to_telegram(video_path: Path, script_data: dict):
             files={"video": (video_path.name, vf, "video/mp4")},
             timeout=120,
         ).raise_for_status()
-    print("✅ Delivered mute-readable 2.5D video & metadata to Telegram!")
+    print("✅ Delivered story-matched 2.5D video & metadata to Telegram!")
 
 
 def main():
-    topic = CUSTOM_TOPIC if CUSTOM_TOPIC else random.choice(STORY_SEEDS)
-    print(f"=== Ethos Vision Mute-Readable 2.5D Pipeline | Story: {topic} ===")
+    if CUSTOM_TOPIC:
+        low = CUSTOM_TOPIC.lower()
+        if "plane" in low or "window" in low or "gum" in low:
+            st = "airplane_hole"
+        elif "vault" in low or "wedge" in low:
+            st = "vault_wedge"
+        elif "train" in low or "tunnel" in low or "kingfisher" in low:
+            st = "bullet_train"
+        else:
+            st = "gallium_padlock"
+        topic = CUSTOM_TOPIC
+    else:
+        st, topic = random.choice(STORY_SEEDS)
 
-    script_data = generate_rick_script(topic)
+    print(f"=== Ethos Vision 2.5D Pipeline | Type={st} | Story: {topic} ===")
+
+    script_data = generate_rick_script(st, topic)
     print(f"Script ready: {script_data['title']}")
 
-    backdrop = build_crisp_backdrop(script_data.get("scene_prompt", "industrial testing workshop"))
-    print("Crisp 2.5D workshop backdrop ready")
+    backdrop = build_story_environment(st)
+    print(f"Story-matched 2.5D environment ready ({st})")
 
     audio_path, timeline = asyncio.run(build_master_audio(script_data))
     print(f"Master audio normalized to -14 LUFS ({timeline[-1]['end']:.1f}s)")
