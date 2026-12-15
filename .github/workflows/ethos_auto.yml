@@ -1,0 +1,60 @@
+name: Ethos Vision — Rick's Clips 2.5D Generator
+
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: 'Custom engineering/curiosity story (leave blank for random)'
+        required: false
+        default: ''
+      privacy:
+        description: 'YouTube privacy (unlisted, public, private)'
+        required: false
+        default: 'unlisted'
+
+jobs:
+  render-ethos-short:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install FFmpeg & Fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+
+      - name: Install Python Dependencies
+        run: |
+          pip install --upgrade pip
+          pip install requests edge-tts gTTS pillow numpy google-api-python-client google-auth google-auth-oauthlib
+
+      - name: Render 2.5D Short & Publish
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_PRIVACY: ${{ github.event.inputs.privacy || 'unlisted' }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          CUSTOM_TOPIC: ${{ github.event.inputs.topic }}
+        run: python ethos_pipeline.py
+
+      - name: Upload Video & 6 Verification Stills
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ethos-vision-build
+          path: |
+            build_temp/final_short.mp4
+            build_temp/still_*.png
+          if-no-files-found: ignore
