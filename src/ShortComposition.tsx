@@ -159,7 +159,7 @@ export const ShortComposition: React.FC = () => {
           />
         )}
 
-                {node === 'freezingSky' && (
+                {mode === 'freezingSky' && (
           <img
             src={staticFile('layers/airliner_25d.svg')}
             style={{
@@ -173,7 +173,7 @@ export const ShortComposition: React.FC = () => {
           />
         )}
 
-        {node === 'moistureFrost' && (
+        {mode === 'moistureFrost' && (
           <div
             style={{
               position: 'absolute',
