@@ -159,6 +159,38 @@ export const ShortComposition: React.FC = () => {
           />
         )}
 
+                {node === 'freezingSky' && (
+          <img
+            src={staticFile('layers/airliner_25d.svg')}
+            style={{
+              position: 'absolute',
+              left: 340,
+              top: 630 + Math.sin(frame * 0.08) * 14,
+              width: 710,
+              transform: `rotate(${Math.sin(frame * 0.05) * 2.5}deg)`,
+              filter: 'drop-shadow(0 24px 36px rgba(0, 0, 0, 0.55))',
+            }}
+          />
+        )}
+
+        {node === 'moistureFrost' && (
+          <div
+            style={{
+              position: 'absolute',
+              left: 552,
+              top: 560,
+              width: 396,
+              height: 550,
+              borderRadius: 24,
+              backdropFilter: 'blur(9px)',
+              WebkitBackdropFilter: 'blur(9px)',
+              background: 'radial-gradient(circle at 50% 60%, rgba(224,242,254,0.35), rgba(186,230,253,0.58))',
+              border: '3px solid rgba(255,255,255,0.45)',
+              pointerEvents: 'none',
+            }}
+          />
+        )}
+
         <svg viewBox="0 0 1080 1920" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}>
           <CartoonCharacter
             pose={pose}

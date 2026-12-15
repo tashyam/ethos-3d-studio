@@ -154,26 +154,36 @@ const CabinInterior3D: React.FC<{
         )}
 
         {showWarning && (
-          <group position={[0, 0, 0.095]}>
-            {/* Fogged condensation mist + realistic moisture droplets forming on inner window pane */}
-            <mesh position={[0, -0.05, 0]}>
-              <planeGeometry args={[0.96, 1.44]} />
-              <meshBasicMaterial color="#e0f2fe" transparent opacity={0.34} />
+          <group position={[0, 0, 0.092]}>
+            {/* Layered Frosted Condensation Blur Haze across the Window Glass */}
+            <mesh position={[0, -0.02, 0]}>
+              <planeGeometry args={[1.02, 1.50]} />
+              <meshBasicMaterial color="#e0f2fe" transparent opacity={0.44} />
             </mesh>
+            <mesh position={[0, -0.18, 0.004]}>
+              <planeGeometry args={[0.96, 1.15]} />
+              <meshBasicMaterial color="#bae6fd" transparent opacity={0.28} />
+            </mesh>
+            {/* Non-identical Multi-Scale Condensation Beads & Micro-Mist */}
             {[
-              [-0.28, 0.36, 0.048], [0.24, 0.42, 0.042], [-0.12, 0.12, 0.055],
-              [0.31, 0.06, 0.046], [-0.32, -0.22, 0.052], [0.16, -0.28, 0.044],
-              [-0.06, -0.44, 0.038], [0.28, -0.52, 0.050], [-0.24, 0.54, 0.040],
+              [-0.31, 0.44, 0.022], [-0.14, 0.38, 0.056], [0.19, 0.48, 0.031],
+              [0.34, 0.28, 0.064], [-0.26, 0.16, 0.044], [0.04, 0.19, 0.019],
+              [0.24, -0.04, 0.052], [-0.36, -0.12, 0.026], [-0.08, -0.18, 0.068],
+              [0.33, -0.29, 0.035], [-0.22, -0.39, 0.049], [0.12, -0.45, 0.024],
+              [-0.33, -0.56, 0.058], [0.27, -0.60, 0.041], [0.02, 0.56, 0.028],
             ].map(([dx, dy, dr], idx) => (
               <mesh
                 key={idx}
-                position={[dx, dy - ((frame * 0.004 + idx * 0.07) % 0.14), 0.01]}
+                position={[dx, dy - ((frame * 0.0035 + idx * 0.09) % 0.18), 0.012]}
+                scale={[1, 1.18, 0.65]}
               >
-                <sphereGeometry args={[dr, 14, 14]} />
-                <meshStandardMaterial color="#bae6fd" roughness={0.15} metalness={0.1} transparent opacity={0.85} />
+                <sphereGeometry args={[dr, 16, 16]} />
+                <meshStandardMaterial color="#e0f2fe" roughness={0.08} metalness={0.15} transparent opacity={0.88} />
               </mesh>
             ))}
           </group>
+        )}
+      </group>
         )}
       </group>
     </group>

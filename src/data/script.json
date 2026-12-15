@@ -1,15 +1,79 @@
 [
-  { "id": 1, "line": "He tried to plug the tiny hole in an airplane window with chewing gum at thirty five thousand feet.", "cameraMove": "zoomIn", "gagWord": "gum", "gagType": "reachGum" },
-  { "id": 2, "line": "And the second it touched the glass, the window cracked under massive cabin pressure.", "cameraMove": "zoomOut", "gagWord": "cracked", "gagType": "shockRecoil" },
-  { "id": 3, "line": "That tiny pinhole at the bottom of every plane window isn't a mistake—it's a bleed hole.", "cameraMove": "macro", "gagWord": "pinhole", "gagType": "inspectGlass" },
-  { "id": 4, "line": "It balances pressure across three separate panes so the glass never explodes mid-flight.", "cameraMove": "orbit", "gagWord": "three", "gagType": "pointDiagram" },
-  { "id": 5, "line": "Outside the plane, the air is freezing and dangerously thin.", "cameraMove": "pan", "gagWord": "Outside", "gagType": "sweatPanic" },
-  { "id": 6, "line": "Inside, the cabin is pressurized so you can breathe normally.", "cameraMove": "zoomIn", "gagWord": "pressurized", "gagType": "pointDiagram" },
-  { "id": 7, "line": "That creates a massive outward force pushing against the glass.", "cameraMove": "shake", "gagWord": "force", "gagType": "sweatPanic" },
-  { "id": 8, "line": "The bleed hole lets air pass through the inner pane so the super strong outer pane takes the load.", "cameraMove": "zoomIn", "gagWord": "outer", "gagType": "pointDiagram" },
-  { "id": 9, "line": "Meanwhile, the middle pane stays ready as a backup shield.", "cameraMove": "pulse", "gagWord": "backup", "gagType": "thumbsUp" },
-  { "id": 10, "line": "It also drains trapped moisture between the panes.", "cameraMove": "zoomIn", "gagWord": "drains", "gagType": "inspectGlass" },
-  { "id": 11, "line": "Without it, frost and fog would completely blind your window.", "cameraMove": "freeze", "gagWord": "frost", "gagType": "shiverCold" },
-  { "id": 12, "line": "So never touch that little hole—it's the smartest safety valve on the entire aircraft.", "cameraMove": "zoomOut", "gagWord": "touch", "gagType": "thumbsUp" },
-  { "id": 13, "line": "Subscribe to Ethos Vision for more hidden engineering secrets!", "cameraMove": "settle", "gagWord": "Subscribe", "gagType": "thumbsUp" }
+  {
+    "id": 1,
+    "line": "He tried to plug the tiny hole in an airplane window with chewing gum at thirty five thousand feet.",
+    "cameraMove": "zoomIn",
+    "gagWord": "gum",
+    "gagType": "reachGum"
+  },
+  {
+    "id": 2,
+    "line": "And the second it touched the glass, the window cracked under massive cabin pressure.",
+    "cameraMove": "zoomOut",
+    "gagWord": "cracked",
+    "gagType": "shockRecoil"
+  },
+  {
+    "id": 3,
+    "line": "That tiny pinhole at the bottom of every plane window isn't a mistake\u2014it's a bleed hole.",
+    "cameraMove": "macro",
+    "gagWord": "pinhole",
+    "gagType": "inspectGlass"
+  },
+  {
+    "id": 4,
+    "line": "It balances pressure across three separate panes so the glass never explodes mid-flight.",
+    "cameraMove": "orbit",
+    "gagWord": "three",
+    "gagType": "pointDiagram"
+  },
+  {
+    "id": 5,
+    "line": "Outside the plane, the air is freezing and dangerously thin.",
+    "cameraMove": "pan",
+    "gagWord": "Outside",
+    "gagType": "sweatPanic"
+  },
+  {
+    "id": 6,
+    "line": "Inside, the cabin is pressurized so you can breathe normally.",
+    "cameraMove": "zoomIn",
+    "gagWord": "pressurized",
+    "gagType": "pointDiagram"
+  },
+  {
+    "id": 7,
+    "line": "That creates a massive outward force pushing against the glass.",
+    "cameraMove": "shake",
+    "gagWord": "force",
+    "gagType": "sweatPanic"
+  },
+  {
+    "id": 8,
+    "line": "The bleed hole lets air pass through the inner pane so the super strong outer pane takes the load.",
+    "cameraMove": "zoomIn",
+    "gagWord": "outer",
+    "gagType": "pointDiagram"
+  },
+  {
+    "id": 9,
+    "line": "Meanwhile, the middle pane stays ready as a backup shield.",
+    "cameraMove": "pulse",
+    "gagWord": "backup",
+    "gagType": "thumbsUp"
+  },
+  {
+    "id": 10,
+    "line": "It also drains trapped moisture between the panes.",
+    "cameraMove": "zoomIn",
+    "gagWord": "drains",
+    "gagType": "inspectGlass"
+  },
+  {
+    "id": 11,
+    "line": "Without it, frost and fog would completely blind your window.",
+    "cameraMove": "freeze",
+    "gagWord": "frost",
+    "gagType": "shiverCold"
+  }
 ]
