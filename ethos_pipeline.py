@@ -166,79 +166,111 @@ def is_valid_image(raw_bytes: bytes) -> bool:
         return False
 
 
-def generate_25d_artwork(prompt: str, is_square_diagram: bool = False) -> Image.Image:
-    """Generates rich 2.5D illustrated backgrounds or cutaway diagrams via Gemini Flash Image + Pollinations fallback."""
+def sanitize_art_prompt(p: str) -> str:
+    # Remove copyrighted studio/channel names that trigger image safety filters
+    p = re.sub(r"(?i)\b(pixar|disney|dreamworks|rick'?s\s*clips|meets)\b", "", p)
+    p = re.sub(r"[-–—]+", " ", p)
+    return re.sub(r"\s+", " ", p).strip()
+
+
+def generate_25d_artwork(prompt: str, is_square_diagram: bool = False, fallback_img: Image.Image | None = None) -> Image.Image:
+    """Generates rich 2.5D illustrated backgrounds or cutaway diagrams with brand-safe prompts and cooldowns."""
+    clean_p = sanitize_art_prompt(prompt)
     style_suffix = (
         ", 2.5D stylized animated film background illustration, rich painterly lighting with cool blue shadows and warm amber neon highlights, "
         "crisp depth of field, strictly NO people, NO characters, NO faces, NO text, NO letters, NO watermark"
     )
-    full_prompt = f"{prompt}{style_suffix}"
+    prompts_to_try = [
+        f"{clean_p}{style_suffix}",
+        f"{clean_p.split(',')[0][:90]}, 2.5D stylized digital painting, dramatic cool and warm lighting, no people, no text",
+    ]
     raw_bytes = None
 
-    if GEMINI_API_KEY:
-        try:
-            g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key={GEMINI_API_KEY}"
-            body = {
-                "contents": [{"parts": [{"text": f"Generate a vertical 9:16 illustration: {full_prompt}"}]}],
-                "generationConfig": {"responseModalities": ["IMAGE"]},
-            }
-            resp = requests.post(g_url, json=body, timeout=55)
-            if resp.status_code == 200:
-                for cand in resp.json().get("candidates", []):
-                    for part in cand.get("content", {}).get("parts", []):
-                        inline = part.get("inlineData", {})
-                        if inline.get("data"):
-                            decoded = base64.b64decode(inline["data"])
+    for attempt_p in prompts_to_try:
+        if raw_bytes:
+            break
+        if GEMINI_API_KEY:
+            try:
+                g_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key={GEMINI_API_KEY}"
+                body = {
+                    "contents": [{"parts": [{"text": f"Generate a clean 2.5D animated background scene: {attempt_p}"}]}],
+                    "generationConfig": {"responseModalities": ["IMAGE"]},
+                }
+                resp = requests.post(g_url, json=body, timeout=55)
+                if resp.status_code == 200:
+                    for cand in resp.json().get("candidates", []):
+                        for part in cand.get("content", {}).get("parts", []):
+                            inline = part.get("inlineData", {})
+                            if inline.get("data"):
+                                decoded = base64.b64decode(inline["data"])
+                                if is_valid_image(decoded):
+                                    raw_bytes = decoded
+                                    break
+                else:
+                    print(f"  [Gemini Flash Image HTTP {resp.status_code}]: {resp.text[:140]}")
+            except Exception as e:
+                print(f"  [Gemini Flash Image warning]: {e}")
+
+            if not raw_bytes:
+                try:
+                    aspect = "1:1" if is_square_diagram else "9:16"
+                    im_url = f"https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key={GEMINI_API_KEY}"
+                    resp = requests.post(
+                        im_url,
+                        json={"instances": [{"prompt": attempt_p}], "parameters": {"sampleCount": 1, "aspectRatio": aspect}},
+                        timeout=55,
+                    )
+                    if resp.status_code == 200:
+                        preds = resp.json().get("predictions", [])
+                        if preds and preds[0].get("bytesBase64Encoded"):
+                            decoded = base64.b64decode(preds[0]["bytesBase64Encoded"])
                             if is_valid_image(decoded):
                                 raw_bytes = decoded
-                                break
-        except Exception as e:
-            print(f"  [Gemini Flash Image warning]: {e}")
+                    else:
+                        print(f"  [Imagen 3 HTTP {resp.status_code}]: {resp.text[:140]}")
+                except Exception as e:
+                    print(f"  [Imagen 3 warning]: {e}")
 
         if not raw_bytes:
-            try:
-                aspect = "1:1" if is_square_diagram else "9:16"
-                im_url = f"https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key={GEMINI_API_KEY}"
-                resp = requests.post(
-                    im_url,
-                    json={"instances": [{"prompt": full_prompt}], "parameters": {"sampleCount": 1, "aspectRatio": aspect}},
-                    timeout=55,
-                )
-                if resp.status_code == 200:
-                    preds = resp.json().get("predictions", [])
-                    if preds and preds[0].get("bytesBase64Encoded"):
-                        decoded = base64.b64decode(preds[0]["bytesBase64Encoded"])
-                        if is_valid_image(decoded):
-                            raw_bytes = decoded
-            except Exception as e:
-                print(f"  [Imagen 3 warning]: {e}")
+            w, h = (900, 900) if is_square_diagram else (720, 1280)
+            encoded = urllib.parse.quote(attempt_p)
+            for model in ("flux", "turbo"):
+                seed = random.randint(1000, 9999999)
+                url = f"https://image.pollinations.ai/prompt/{encoded}?width={w}&height={h}&seed={seed}&nologo=true&model={model}"
+                try:
+                    resp = requests.get(url, timeout=65)
+                    if resp.status_code == 200 and is_valid_image(resp.content):
+                        raw_bytes = resp.content
+                        break
+                except Exception:
+                    pass
+                time.sleep(2.5)
 
     if not raw_bytes:
-        w, h = (900, 900) if is_square_diagram else (720, 1280)
-        encoded = urllib.parse.quote(full_prompt)
-        for model in ("flux", "turbo"):
-            seed = random.randint(1000, 9999999)
-            url = f"https://image.pollinations.ai/prompt/{encoded}?width={w}&height={h}&seed={seed}&nologo=true&model={model}"
-            try:
-                resp = requests.get(url, timeout=65)
-                if resp.status_code == 200 and is_valid_image(resp.content):
-                    raw_bytes = resp.content
-                    time.sleep(2.0)
-                    break
-            except Exception:
-                pass
+        if fallback_img is not None:
+            print(f"  [Art fallback]: Reusing & shifting tone of previous scene for: {clean_p[:50]}")
+            return fallback_img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        if is_square_diagram:
+            # Clean procedural glowing cutaway canvas if diagram image API is rate-limited
+            diag = Image.new("RGB", (820, 620), (14, 28, 52))
+            dd = ImageDraw.Draw(diag)
+            for gx in range(40, 820, 60):
+                dd.line([(gx, 0), (gx, 620)], fill=(22, 46, 78), width=2)
+            for gy in range(40, 620, 60):
+                dd.line([(0, gy), (820, gy)], fill=(22, 46, 78), width=2)
+            dd.rounded_rectangle([110, 110, 710, 510], radius=28, outline=(0, 229, 255), width=6)
+            return diag
+        raise RuntimeError(f"Could not generate 2.5D set artwork for: {clean_p[:60]}")
 
-    if not raw_bytes:
-        raise RuntimeError(f"Could not generate 2.5D set artwork for: {prompt[:60]}")
+    # Cooldown so consecutive Gemini image requests stay under per-minute quota
+    time.sleep(3.0)
 
     img = Image.open(io.BytesIO(raw_bytes)).convert("RGB")
-    # Crop 6% top/bottom to remove any edge watermark
     img = img.crop((0, int(img.height * 0.06), img.width, int(img.height * 0.94)))
 
     if is_square_diagram:
         return img.resize((820, 620), Image.Resampling.LANCZOS)
 
-    # Fit cleanly to oversampled 1440x2560 9:16 canvas for smooth camera zoom/pan
     target_w, target_h = 1440, 2560
     target_ratio = target_w / target_h
     src_ratio = img.width / max(1, img.height)
@@ -252,7 +284,6 @@ def generate_25d_artwork(prompt: str, is_square_diagram: bool = False) -> Image.
         img = img.crop((0, top, img.width, top + nh))
 
     img = img.resize((target_w, target_h), Image.Resampling.LANCZOS)
-    # Subtle depth-of-field blur + cinematic floor shadow band so 2D characters pop cleanly
     img = img.filter(ImageFilter.GaussianBlur(radius=1.4))
     overlay = Image.new("RGBA", (target_w, target_h), (0, 0, 0, 0))
     od = ImageDraw.Draw(overlay)
@@ -789,7 +820,7 @@ def main():
     print("Generating 5 bespoke 2.5D animated background sets + 1 internal cutaway diagram...")
     beat_bgs = []
     for idx, b in enumerate(script_data["beats"][:5]):
-        bg_img = generate_25d_artwork(b.get("bg_prompt", "2.5D animated science lab"), is_square_diagram=False)
+        bg_img = generate_25d_artwork(b.get("bg_prompt", "2.5D animated science lab"), is_square_diagram=False, fallback_img=(beat_bgs[-1] if beat_bgs else None))
         beat_bgs.append(bg_img)
         print(f"  -> Scene {idx+1}/5 ready")
 
