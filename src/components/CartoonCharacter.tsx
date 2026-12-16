@@ -66,7 +66,7 @@ export const CartoonCharacter: React.FC<Props> = ({
   const farShoulder: Joint2D = { x: 88, y: 315 };
 
   // Target coordinates calibrated directly to the window bleed hole at bottom-center of pane!
-  const bleedHoleTarget: Joint2D = { x: 382, y: 312 };
+  const bleedHoleTarget: Joint2D = { x: 392, y: 386 };
 
   let nearWrist: Joint2D = { x: 205, y: 425 };
   if (pose === 'reachGum') {

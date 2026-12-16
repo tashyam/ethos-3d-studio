@@ -140,7 +140,7 @@ export const ThreeHeroProp: React.FC<Props> = ({
       {mode === 'threePanes' ? (
         <ExplodedPanesMesh startFrame={startFrame} endFrame={endFrame} highlightBackup={highlightBackup} />
       ) : (
-        <AirlinerMesh />
+        {null}
       )}
     </ThreeCanvas>
   );

@@ -27,6 +27,11 @@ jobs:
       - name: Generate Clean Voice & Word-Sync Table
         run: python scripts/generate_audio.py
 
+      - name: Render 3D Scene Passes with Headless Blender (Free)
+        run: |
+          sudo apt-get install -y blender
+          blender --background --python scripts/render_blender_sets.py
+
       - name: Render Check Stills & Run Quality Gate
         run: |
           mkdir -p out

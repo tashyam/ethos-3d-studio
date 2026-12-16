@@ -97,14 +97,14 @@ export const ShortComposition: React.FC = () => {
     camY = 85;
   } else if (mode === 'pressureRoom' && frame >= fForce) {
     // Sub-beat camera punch-in when "massive outward force" is spoken
-    camScale = interpolate(frame, [fForce, fForce + 10], [1.0, 1.18], {
+    camScale = interpolate(frame, [fForce, fForce + 10], [1.0, 1.07], {
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
     });
     camX = -65;
   } else if (mode === 'shieldCutaway' && frame >= fBackup) {
     // Sub-beat camera punch-in when "backup shield" is spoken
-    camScale = interpolate(frame, [fBackup, fBackup + 10], [1.0, 1.18], {
+    camScale = interpolate(frame, [fBackup, fBackup + 10], [1.0, 1.07], {
       extrapolateLeft: 'clamp',
       extrapolateRight: 'clamp',
     });
@@ -161,7 +161,7 @@ export const ShortComposition: React.FC = () => {
 
                 {mode === 'freezingSky' && (
           <img
-            src={staticFile('layers/airliner_25d.svg')}
+            src={staticFile('renders/airliner_3d.png')}
             style={{
               position: 'absolute',
               left: 340,
